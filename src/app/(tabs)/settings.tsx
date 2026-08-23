@@ -14,12 +14,15 @@ import { TextField } from '@/components/ui/text-field';
 import { useDataRevision } from '@/db/data-context';
 import { getSettings, updateReminderSettings } from '@/db/repositories/settings';
 import { useAsyncData } from '@/hooks/use-async-data';
-import { exportFullBackup, pickAndRestoreBackup } from '@/services/backup';
+import {
+  exportFullBackup,
+  pickAndRestoreBackup,
+  saveFullBackupToDevice,
+} from '@/services/backup';
 import { exportLedgerCsv } from '@/services/csv-export';
 import {
   requestNotificationPermission,
   resetReminderSchedule,
-  sendTestNotification,
 } from '@/services/notifications';
 import { radius, spacing } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-app-theme';
@@ -168,6 +171,26 @@ export default function SettingsScreen() {
     );
   };
 
+  const saveBackupLocally = async () => {
+    setWorking('save-backup');
+    try {
+      const filename = await saveFullBackupToDevice(db);
+      if (!filename) return;
+      refreshData();
+      Alert.alert(
+        'Backup saved',
+        `${filename} was saved in the folder you selected. No account or login was used.`,
+      );
+    } catch (error) {
+      Alert.alert(
+        'Couldn’t save backup',
+        error instanceof Error ? error.message : 'Please choose another folder and try again.',
+      );
+    } finally {
+      setWorking(null);
+    }
+  };
+
   return (
     <Screen scroll contentStyle={styles.screen}>
       <View style={styles.header}>
@@ -228,18 +251,9 @@ export default function SettingsScreen() {
           maxLength={100}
           placeholder="Add expense for today."
         />
-        <View style={styles.buttonRow}>
-          <View style={styles.flex}>
-            <Button variant="secondary" onPress={() => void runTask('test', sendTestNotification)} loading={working === 'test'}>
-              Test
-            </Button>
-          </View>
-          <View style={styles.flex}>
-            <Button onPress={() => void saveReminder()} loading={savingReminder}>
-              Save reminder
-            </Button>
-          </View>
-        </View>
+        <Button onPress={() => void saveReminder()} loading={savingReminder}>
+          Save reminder
+        </Button>
       </Card>
 
       <View style={styles.sectionHeading}>
@@ -262,10 +276,17 @@ export default function SettingsScreen() {
       </View>
       <Card padded={false}>
         <SettingsAction
-          icon="cloud-upload-outline"
-          title={working === 'backup' ? 'Preparing backup…' : 'Export JSON backup'}
-          description="Save a complete restorable copy using Android’s share sheet."
-          onPress={() => void runTask('backup', () => exportFullBackup(db))}
+          icon="save-outline"
+          title={working === 'save-backup' ? 'Saving backup…' : 'Save JSON backup to phone'}
+          description="Choose Downloads or another local folder. No account or login required."
+          onPress={() => void saveBackupLocally()}
+        />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <SettingsAction
+          icon="share-social-outline"
+          title={working === 'share-backup' ? 'Preparing backup…' : 'Share JSON backup'}
+          description="Optional: send a backup to another app or device."
+          onPress={() => void runTask('share-backup', () => exportFullBackup(db))}
         />
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
         <SettingsAction
@@ -309,6 +330,5 @@ const styles = StyleSheet.create({
   divider: { height: StyleSheet.hairlineWidth, marginLeft: 70 },
   timeField: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
   disabled: { opacity: 0.45 },
-  buttonRow: { flexDirection: 'row', gap: spacing.md },
   privacyCard: { flexDirection: 'row', gap: spacing.md },
 });

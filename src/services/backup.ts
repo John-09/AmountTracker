@@ -1,5 +1,6 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
+import * as LegacyFileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { z } from 'zod';
@@ -112,10 +113,39 @@ function writeBackupFile(payload: BackupPayload, filename: string): File {
   return file;
 }
 
+function backupBaseName(exportedAt: string): string {
+  const timestamp = exportedAt
+    .replace(/[-:]/g, '')
+    .replace('T', '-')
+    .slice(0, 15);
+  return `amounttracker-backup-${timestamp}`;
+}
+
+/**
+ * Opens Android's own folder picker and writes a durable, user-visible JSON file.
+ * The returned name is null when the user closes the picker without choosing a folder.
+ */
+export async function saveFullBackupToDevice(db: SQLiteDatabase): Promise<string | null> {
+  const { StorageAccessFramework } = LegacyFileSystem;
+  const downloadsUri = StorageAccessFramework.getUriForDirectoryInRoot('Download');
+  const permission = await StorageAccessFramework.requestDirectoryPermissionsAsync(downloadsUri);
+  if (!permission.granted) return null;
+
+  const payload = await buildBackupPayload(db);
+  const baseName = backupBaseName(payload.exportedAt);
+  const fileUri = await StorageAccessFramework.createFileAsync(
+    permission.directoryUri,
+    baseName,
+    'application/json',
+  );
+  await StorageAccessFramework.writeAsStringAsync(fileUri, JSON.stringify(payload, null, 2));
+  await setLastBackupAt(db, payload.exportedAt);
+  return `${baseName}.json`;
+}
+
 export async function exportFullBackup(db: SQLiteDatabase): Promise<void> {
   const payload = await buildBackupPayload(db);
-  const date = payload.exportedAt.slice(0, 10);
-  const file = writeBackupFile(payload, `amounttracker-backup-${date}.json`);
+  const file = writeBackupFile(payload, `${backupBaseName(payload.exportedAt)}.json`);
 
   if (!(await Sharing.isAvailableAsync())) {
     throw new Error('File sharing is unavailable on this device.');

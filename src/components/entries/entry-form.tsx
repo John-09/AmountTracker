@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 
 import { spacing } from '@/theme/tokens';
@@ -80,11 +80,7 @@ export function EntryForm({
   });
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <Screen scroll includeBottomInset contentStyle={styles.content}>
+    <Screen scroll keyboardAware includeBottomInset contentStyle={styles.content}>
         <View style={styles.intro}>
           <AppText variant="title">{type === 'expense' ? 'Record expense' : 'Add credit'}</AppText>
           <AppText color="muted">
@@ -152,7 +148,10 @@ export function EntryForm({
               onChangeText={onChange}
               error={errors.note?.message}
               maxLength={120}
-              returnKeyType="done"
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+              style={styles.noteInput}
             />
           )}
         />
@@ -172,13 +171,12 @@ export function EntryForm({
             Delete entry
           </Button>
         ) : null}
-      </Screen>
-    </KeyboardAvoidingView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   content: { gap: spacing.xl },
   intro: { gap: spacing.sm },
+  noteInput: { minHeight: 96 },
 });

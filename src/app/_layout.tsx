@@ -6,6 +6,7 @@ import * as Notifications from 'expo-notifications';
 import { type Href, Stack, useRouter } from 'expo-router';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { AppText } from '@/components/ui/app-text';
 import { Screen } from '@/components/ui/screen';
@@ -82,12 +83,14 @@ function DatabaseLoading() {
 
 export default function RootLayout() {
   return (
-    <Suspense fallback={<DatabaseLoading />}>
-      <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase} useSuspense>
-        <DataProvider>
-          <AppNavigator />
-        </DataProvider>
-      </SQLiteProvider>
-    </Suspense>
+    <KeyboardProvider>
+      <Suspense fallback={<DatabaseLoading />}>
+        <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase} useSuspense>
+          <DataProvider>
+            <AppNavigator />
+          </DataProvider>
+        </SQLiteProvider>
+      </Suspense>
+    </KeyboardProvider>
   );
 }

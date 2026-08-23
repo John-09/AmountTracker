@@ -12,7 +12,7 @@ AmountTracker is an Android-first, local-first personal expense tracker built wi
 - Combined transaction ledger with date, type, category, and note filters.
 - Editable categories with color, icon, ordering, archiving, and safe deletion rules.
 - Android local reminders on days with no expense, including a test action and deep link.
-- Versioned JSON backup/restore and filtered CSV sharing.
+- Versioned JSON backup/restore with direct Android folder saving, optional sharing, and filtered CSV sharing.
 - Light and dark themes, strict TypeScript, unit/component tests, and a Maestro smoke flow.
 
 The current balance is deliberately not stored. Every screen derives it from ledger entries so edits and deletes cannot leave a stale balance.
@@ -105,7 +105,7 @@ The scheduler keeps a rolling 60-day window current whenever the app launches or
 
 ### 7. Backup and export
 
-Export JSON from Settings, delete sample data, and restore it. Compare categories, entries, settings, and balance. Try an invalid JSON document and confirm current data is unchanged. Export CSV and open it in a spreadsheet application.
+Choose **Save JSON backup to phone** in Settings, select Downloads or Documents in Android's folder picker, delete sample data, and restore the saved file. Compare categories, entries, settings, and balance. No login is required for local saving. Try an invalid JSON document and confirm current data is unchanged. Export CSV and open it in a spreadsheet application.
 
 ### 8. Private APK
 

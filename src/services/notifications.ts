@@ -164,17 +164,3 @@ export async function resetReminderSchedule(db: SQLiteDatabase): Promise<void> {
   await cancelAllTrackedReminders(db);
   await syncReminderSchedule(db);
 }
-
-export async function sendTestNotification(): Promise<void> {
-  const granted = await requestNotificationPermission();
-  if (!granted) throw new Error('Notification permission was not granted.');
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: 'AmountTracker',
-      body: 'Your daily expense reminder is working.',
-      sound: 'default',
-      data: { route: '/add-expense' },
-    },
-    trigger: null,
-  });
-}
