@@ -5,7 +5,11 @@ import TransactionNotificationListener from '../../modules/transaction-notificat
 import { processRawNotification } from '@/features/transaction-detection/processor';
 
 export function isTransactionDetectionAvailable(): boolean {
-  return Platform.OS === 'android' && TransactionNotificationListener !== null;
+  return (
+    Platform.OS === 'android' &&
+    TransactionNotificationListener !== null &&
+    TransactionNotificationListener.isFeatureEnabled()
+  );
 }
 
 export function isNotificationAccessEnabled(): boolean {
@@ -22,7 +26,7 @@ export function openNotificationAccessSettings(): void {
 export async function importQueuedTransactionNotifications(
   db: SQLiteDatabase,
 ): Promise<number> {
-  if (!TransactionNotificationListener) return 0;
+  if (!isTransactionDetectionAvailable() || !TransactionNotificationListener) return 0;
 
   let imported = 0;
   for (let batchNumber = 0; batchNumber < 5; batchNumber += 1) {

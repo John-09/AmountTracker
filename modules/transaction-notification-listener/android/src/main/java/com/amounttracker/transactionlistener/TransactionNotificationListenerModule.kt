@@ -2,6 +2,7 @@ package com.amounttracker.transactionlistener
 
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.provider.Settings
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -11,10 +12,23 @@ class TransactionNotificationListenerModule : Module() {
   private val context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
+  @Suppress("DEPRECATION")
+  private fun isFeatureEnabled(): Boolean = try {
+    val component = ComponentName(context, AmountTrackerNotificationListenerService::class.java)
+    context.packageManager.getServiceInfo(component, PackageManager.GET_META_DATA).enabled
+  } catch (_: PackageManager.NameNotFoundException) {
+    false
+  }
+
   override fun definition() = ModuleDefinition {
     Name("TransactionNotificationListener")
 
+    Function("isFeatureEnabled") {
+      isFeatureEnabled()
+    }
+
     Function("isNotificationAccessEnabled") {
+      if (!isFeatureEnabled()) return@Function false
       val enabledListeners = Settings.Secure.getString(
         context.contentResolver,
         "enabled_notification_listeners"

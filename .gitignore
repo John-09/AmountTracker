@@ -43,3 +43,7 @@ example
 # generated native folders
 /ios
 /android
+
+# generated local Expo-module Android build state
+/modules/*/android/.gradle/
+/modules/*/android/build/

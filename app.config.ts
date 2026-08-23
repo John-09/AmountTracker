@@ -51,6 +51,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         },
       },
     ],
+    './plugins/with-amount-tracker-android-variants',
   ],
   experiments: {
     typedRoutes: true,

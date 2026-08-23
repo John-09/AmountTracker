@@ -45,8 +45,10 @@ Scan the QR code with Expo Go while the computer and phone are on the same netwo
 Most application behavior works in Expo Go. Automatic transaction detection does not: it uses a custom Android native service and requires a fresh native build. Build and install it locally with Android Studio or:
 
 ```bash
-pnpm android
+pnpm android:stable
 ```
+
+The repository also contains the independently installable `Amount Tracker New` Android flavor. Its identity, permanent signing setup, release command, and mandatory dual-install checklist are documented in [`docs/amount-tracker-new-release.md`](docs/amount-tracker-new-release.md).
 
 For an EAS development APK:
 
@@ -80,6 +82,8 @@ The installed-app smoke flow is at `tests/maestro/smoke.yaml`. With Maestro inst
 ```bash
 maestro test tests/maestro/smoke.yaml
 ```
+
+Use `tests/maestro/smoke-new-app.yaml` for `com.john.amounttracker.new`.
 
 ## Incremental learning path
 
@@ -177,13 +181,13 @@ Screens coordinate presentation and navigation. Repositories own SQL, feature mo
 
 ## Release configuration
 
-`eas.json` contains:
+`eas.json` contains explicit stable-flavor commands so adding the second flavor does not make the existing EAS profiles ambiguous:
 
 - `development`: internal development-client APK.
 - `preview`: private standalone APK for personal installation.
 - `production`: Play Store-style production build for future use.
 
-The Android application ID is `com.john.amounttracker`. Keep it unchanged to preserve upgrade compatibility.
+The stable Android application ID remains `com.john.amounttracker`. The independently installed new application ID is `com.john.amounttracker.new`. Keep both unchanged to preserve their separate upgrade and data histories.
 
 ## MVP boundary and future ideas
 

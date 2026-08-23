@@ -11,6 +11,7 @@ export interface QueuedFinancialNotification {
 }
 
 export interface TransactionNotificationListenerModuleType {
+  isFeatureEnabled(): boolean;
   isNotificationAccessEnabled(): boolean;
   openNotificationAccessSettings(): void;
   getPendingNotificationsAsync(limit: number): Promise<QueuedFinancialNotification[]>;
