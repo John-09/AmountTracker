@@ -7,6 +7,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 
 import { CategoryDonut } from '@/components/charts/category-donut';
 import { DailyBarChart } from '@/components/charts/daily-bar-chart';
+import { PendingReviewBanner } from '@/components/dashboard/pending-review-banner';
 import { EntryRow } from '@/components/entries/entry-row';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,7 @@ const EMPTY_SUMMARY: DashboardSummary = {
   balance: { totalCreditsPaise: 0, totalExpensesPaise: 0, balancePaise: 0 },
   todayExpensesPaise: 0,
   todayExpenseCount: 0,
+  pendingReviewCount: 0,
   period: { creditsPaise: 0, expensesPaise: 0, netPaise: 0, expenseCount: 0, averageDailyPaise: 0 },
   categoryBreakdown: [],
   dailySpending: [],
@@ -161,6 +163,11 @@ export default function DashboardScreen() {
           </Button>
         </View>
       </View>
+
+      <PendingReviewBanner
+        count={data.pendingReviewCount}
+        onPress={() => router.push('/pending-transactions')}
+      />
 
       <View style={styles.sectionHeader}>
         <View>

@@ -4,6 +4,7 @@ import type { CategoryBreakdown, DailySpending, DashboardSummary, DateRange } fr
 import { inclusiveDayCount, toLocalDateString } from '@/utils/dates';
 
 import { getBalanceSummary, getExpenseSummaryForDate, listEntries } from './entries';
+import { countPendingTransactions } from './transaction-candidates';
 
 interface PeriodRow {
   credits: number;
@@ -30,6 +31,7 @@ export async function getDashboardSummary(
 ): Promise<DashboardSummary> {
   const balance = await getBalanceSummary(db);
   const today = await getExpenseSummaryForDate(db, toLocalDateString());
+  const pendingReviewCount = await countPendingTransactions(db);
   const periodRow = await db.getFirstAsync<PeriodRow>(
     `SELECT
       COALESCE(SUM(CASE WHEN type = 'credit' THEN amount_paise ELSE 0 END), 0) AS credits,
@@ -87,6 +89,7 @@ export async function getDashboardSummary(
     balance,
     todayExpensesPaise: today.totalPaise,
     todayExpenseCount: today.count,
+    pendingReviewCount,
     period: {
       creditsPaise,
       expensesPaise,

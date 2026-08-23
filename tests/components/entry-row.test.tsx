@@ -13,6 +13,7 @@ const credit: LedgerEntry = {
   categoryColor: null,
   entryDate: '2026-08-01',
   note: 'Opening balance',
+  sourceTransactionId: null,
   createdAt: '2026-08-01T08:00:00.000Z',
   updatedAt: '2026-08-01T08:00:00.000Z',
 };

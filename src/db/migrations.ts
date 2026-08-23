@@ -1,7 +1,11 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { seedDefaults } from './seed';
-import { DATABASE_VERSION, INITIAL_SCHEMA_SQL } from './schema';
+import {
+  DATABASE_VERSION,
+  INITIAL_SCHEMA_SQL,
+  NOTIFICATION_DETECTION_MIGRATION_SQL,
+} from './schema';
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL;');
@@ -22,10 +26,23 @@ export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
     currentVersion = 1;
   }
 
+  if (currentVersion < 2) {
+    await db.withExclusiveTransactionAsync(async (transaction) => {
+      await transaction.execAsync(NOTIFICATION_DETECTION_MIGRATION_SQL);
+      await transaction.runAsync(
+        'INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)',
+        2,
+        new Date().toISOString(),
+      );
+      await transaction.execAsync('PRAGMA user_version = 2;');
+    });
+    currentVersion = 2;
+  }
+
   if (currentVersion > DATABASE_VERSION) {
     throw new Error('This database was created by a newer version of AmountTracker.');
   }
 
   await seedDefaults(db);
-  await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION};`);
+  await db.execAsync(`PRAGMA user_version = ${currentVersion};`);
 }

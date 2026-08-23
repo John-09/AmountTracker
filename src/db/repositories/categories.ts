@@ -80,12 +80,18 @@ export async function setCategoryArchived(
 }
 
 export async function deleteCategory(db: SQLiteDatabase, id: string): Promise<void> {
-  const usage = await db.getFirstAsync<{ count: number }>(
-    'SELECT COUNT(*) AS count FROM ledger_entries WHERE category_id = ?',
+  const usage = await db.getFirstAsync<{ entry_count: number; rule_count: number }>(
+    `SELECT
+       (SELECT COUNT(*) FROM ledger_entries WHERE category_id = ?) AS entry_count,
+       (SELECT COUNT(*) FROM merchant_category_rules WHERE category_id = ?) AS rule_count`,
+    id,
     id,
   );
-  if ((usage?.count ?? 0) > 0) {
+  if ((usage?.entry_count ?? 0) > 0) {
     throw new Error('This category is used by expenses. Archive it instead.');
+  }
+  if ((usage?.rule_count ?? 0) > 0) {
+    throw new Error('This category is used by a merchant rule. Remove the rule or archive the category.');
   }
   await db.runAsync('DELETE FROM categories WHERE id = ?', id);
 }

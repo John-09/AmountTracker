@@ -1,8 +1,8 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Alert, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, AppState, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import { AppText } from '@/components/ui/app-text';
@@ -13,6 +13,8 @@ import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
 import { useDataRevision } from '@/db/data-context';
 import { getSettings, updateReminderSettings } from '@/db/repositories/settings';
+import { listMerchantCategoryRules } from '@/db/repositories/merchant-rules';
+import { countPendingTransactions } from '@/db/repositories/transaction-candidates';
 import { useAsyncData } from '@/hooks/use-async-data';
 import {
   exportFullBackup,
@@ -24,6 +26,11 @@ import {
   requestNotificationPermission,
   resetReminderSchedule,
 } from '@/services/notifications';
+import {
+  isNotificationAccessEnabled,
+  isTransactionDetectionAvailable,
+  openNotificationAccessSettings,
+} from '@/services/transaction-detection';
 import { radius, spacing } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-app-theme';
 
@@ -67,12 +74,32 @@ export default function SettingsScreen() {
   const { revision, refreshData } = useDataRevision();
   const { colors } = useAppTheme();
   const result = useAsyncData(() => getSettings(db), null, revision);
+  const merchantRules = useAsyncData(() => listMerchantCategoryRules(db), [], revision);
+  const pendingTransactions = useAsyncData(() => countPendingTransactions(db), 0, revision);
   const [enabled, setEnabled] = useState(false);
   const [hour, setHour] = useState(21);
   const [minute, setMinute] = useState(0);
   const [message, setMessage] = useState('Add expense for today.');
   const [savingReminder, setSavingReminder] = useState(false);
   const [working, setWorking] = useState<string | null>(null);
+  const [notificationAccess, setNotificationAccess] = useState(false);
+
+  useFocusEffect(
+    useCallback(() => {
+      const updateAccess = () => {
+        try {
+          setNotificationAccess(isNotificationAccessEnabled());
+        } catch {
+          setNotificationAccess(false);
+        }
+      };
+      updateAccess();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') updateAccess();
+      });
+      return () => subscription.remove();
+    }, []),
+  );
 
   useEffect(() => {
     if (!result.data) return;
@@ -191,6 +218,19 @@ export default function SettingsScreen() {
     }
   };
 
+  const openDetectionSettings = () => {
+    try {
+      openNotificationAccessSettings();
+    } catch (error) {
+      Alert.alert(
+        'Notification access unavailable',
+        error instanceof Error ? error.message : 'Install a fresh Android build and try again.',
+      );
+    }
+  };
+
+  const detectionAvailable = isTransactionDetectionAvailable();
+
   return (
     <Screen scroll contentStyle={styles.screen}>
       <View style={styles.header}>
@@ -254,6 +294,78 @@ export default function SettingsScreen() {
         <Button onPress={() => void saveReminder()} loading={savingReminder}>
           Save reminder
         </Button>
+      </Card>
+
+      <View style={styles.sectionHeading}>
+        <AppText variant="heading">Automatic transaction detection</AppText>
+      </View>
+      <Card style={styles.section}>
+        <View style={styles.sectionTitleRow}>
+          <View style={[styles.actionIcon, { backgroundColor: notificationAccess ? colors.primarySoft : `${colors.warning}20` }]}>
+            <Ionicons
+              name={notificationAccess ? 'shield-checkmark-outline' : 'notifications-off-outline'}
+              size={22}
+              color={notificationAccess ? colors.primary : colors.warning}
+            />
+          </View>
+          <View style={styles.flex}>
+            <AppText variant="label">
+              {notificationAccess ? 'Notification access granted' : 'Notification access required'}
+            </AppText>
+            <AppText variant="caption" color="muted">
+              {detectionAvailable
+                ? notificationAccess
+                  ? 'Successful debit notifications can be detected while the app is closed.'
+                  : 'Grant Android notification access to detect supported payment notifications.'
+                : 'This native feature is available in an installed Android build, not Expo Go.'}
+            </AppText>
+          </View>
+        </View>
+
+        {detectionAvailable ? (
+          <Button
+            variant={notificationAccess ? 'ghost' : 'primary'}
+            icon="settings-outline"
+            onPress={openDetectionSettings}
+          >
+            {notificationAccess ? 'Manage notification access' : 'Grant notification access'}
+          </Button>
+        ) : null}
+
+        <View style={[styles.notice, { backgroundColor: colors.surfaceMuted }]}>
+          <Ionicons name="lock-closed-outline" size={19} color={colors.textMuted} />
+          <AppText variant="caption" color="muted" style={styles.flex}>
+            AmountTracker reads only supported apps’ posted notifications. It does not request SMS inbox permission, show alerts, or send notification contents to a server.
+          </AppText>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/pending-transactions')}
+          style={({ pressed }) => [styles.ruleLink, pressed && styles.pressed]}
+        >
+          <View style={styles.flex}>
+            <AppText variant="label">Review detected transactions</AppText>
+            <AppText variant="caption" color="muted">
+              {pendingTransactions.data} waiting for your decision
+            </AppText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
+        <View style={[styles.divider, styles.fullDivider, { backgroundColor: colors.border }]} />
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/merchant-rules')}
+          style={({ pressed }) => [styles.ruleLink, pressed && styles.pressed]}
+        >
+          <View style={styles.flex}>
+            <AppText variant="label">Manage merchant rules</AppText>
+            <AppText variant="caption" color="muted">
+              {merchantRules.data.length} saved rule{merchantRules.data.length === 1 ? '' : 's'} · only explicit rules can auto-add
+            </AppText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
       </Card>
 
       <View style={styles.sectionHeading}>
@@ -331,4 +443,7 @@ const styles = StyleSheet.create({
   timeField: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
   disabled: { opacity: 0.45 },
   privacyCard: { flexDirection: 'row', gap: spacing.md },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, padding: spacing.md, borderRadius: radius.sm },
+  ruleLink: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
+  fullDivider: { marginLeft: 0 },
 });

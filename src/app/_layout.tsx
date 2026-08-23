@@ -10,18 +10,31 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { AppText } from '@/components/ui/app-text';
 import { Screen } from '@/components/ui/screen';
-import { DataProvider } from '@/db/data-context';
+import { DataProvider, useDataRevision } from '@/db/data-context';
 import { migrateDatabase } from '@/db/migrations';
 import { DATABASE_NAME } from '@/db/schema';
 import { syncReminderSchedule } from '@/services/notifications';
+import { importQueuedTransactionNotifications } from '@/services/transaction-detection';
 import { useAppTheme } from '@/theme/use-app-theme';
 
 function AppNavigator() {
   const db = useSQLiteContext();
   const router = useRouter();
+  const { refreshData } = useDataRevision();
   const { colors, isDark } = useAppTheme();
 
   useEffect(() => {
+    const importDetectedTransactions = () => {
+      void importQueuedTransactionNotifications(db)
+        .then((count) => {
+          if (count > 0) refreshData();
+        })
+        .catch(() => {
+          console.warn('Unable to import detected transactions.');
+        });
+    };
+
+    importDetectedTransactions();
     void syncReminderSchedule(db).catch((error) => {
       console.warn('Unable to refresh reminder schedule.', error);
     });
@@ -40,6 +53,7 @@ function AppNavigator() {
     });
     const appStateSubscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
+        importDetectedTransactions();
         void syncReminderSchedule(db).catch((error) => {
           console.warn('Unable to refresh reminder schedule.', error);
         });
@@ -50,7 +64,7 @@ function AppNavigator() {
       notificationSubscription.remove();
       appStateSubscription.remove();
     };
-  }, [db, router]);
+  }, [db, refreshData, router]);
 
   return (
     <>
@@ -68,6 +82,8 @@ function AppNavigator() {
         <Stack.Screen name="add-credit" options={{ title: 'Add credit', presentation: 'modal' }} />
         <Stack.Screen name="edit-entry" options={{ title: 'Edit entry', presentation: 'modal' }} />
         <Stack.Screen name="category-management" options={{ title: 'Expense categories' }} />
+        <Stack.Screen name="pending-transactions" options={{ title: 'Detected transactions' }} />
+        <Stack.Screen name="merchant-rules" options={{ title: 'Merchant rules' }} />
       </Stack>
     </>
   );

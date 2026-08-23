@@ -11,7 +11,10 @@ AmountTracker is an Android-first, local-first personal expense tracker built wi
 - Category and daily spending charts, average daily spend, top category, and recent entries.
 - Combined transaction ledger with date, type, category, and note filters.
 - Editable categories with color, icon, ordering, archiving, and safe deletion rules.
-- Android local reminders on days with no expense, including a test action and deep link.
+- Android local reminders on days with no expense, including notification deep linking.
+- Silent Android payment detection from supported payment, banking, and Messages notifications.
+- A pending-review queue with explicit category confirmation, ignore handling, and merchant auto-add rules.
+- Multi-source duplicate protection so one payment reported by an app, bank, and SMS notification creates at most one expense.
 - Versioned JSON backup/restore with direct Android folder saving, optional sharing, and filtered CSV sharing.
 - Light and dark themes, strict TypeScript, unit/component tests, and a Maestro smoke flow.
 
@@ -25,6 +28,7 @@ The current balance is deliberately not stored. Every screen derives it from led
 - `react-native-svg` for small, dependency-light dashboard charts.
 - `expo-notifications` for local Android notifications.
 - Expo FileSystem, Sharing, and DocumentPicker for backup and export.
+- A small Kotlin `NotificationListenerService`, durable native queue, and local Expo module bridge.
 - Jest, jest-expo, React Native Testing Library, and Maestro.
 
 ## Run the project
@@ -38,7 +42,13 @@ pnpm start
 
 Scan the QR code with Expo Go while the computer and phone are on the same network. Press `a` in the terminal to open an Android emulator.
 
-Most application behavior works in Expo Go. For reliable notification and installed-app testing, use a development APK because native notification behavior is limited by the Expo Go container:
+Most application behavior works in Expo Go. Automatic transaction detection does not: it uses a custom Android native service and requires a fresh native build. Build and install it locally with Android Studio or:
+
+```bash
+pnpm android
+```
+
+For an EAS development APK:
 
 ```bash
 pnpm exec eas login
@@ -117,6 +127,20 @@ pnpm exec eas build --platform android --profile preview
 
 Install it on the physical phone and test with airplane mode enabled. Installing a newer APK with the same Android package preserves SQLite data; uninstalling the app or clearing its storage does not. Keep JSON backups outside the phone.
 
+### 9. Automatic transaction detection
+
+This feature requires the installed Android build; Expo Go cannot host its notification-listener service.
+
+1. Open Settings → Automatic transaction detection → Grant notification access.
+2. Enable **AmountTracker transaction detection** in Android's system screen and return to the app.
+3. Make a successful payment from a supported app to a merchant that has no saved rule.
+4. Open AmountTracker. The dashboard should show that one transaction needs review.
+5. Choose a category and add it. Enable **Remember this merchant** only if future matching payments should be added automatically.
+6. Verify one expense is created even when the payment app, bank app, and Messages app report the same payment.
+7. Verify failed, pending, incoming-credit, refund, OTP, and promotional notifications create neither an expense nor a pending item.
+
+The initial allowlist contains Google Pay, PhonePe, Paytm, BHIM, HDFC Bank, SBI, ICICI Bank, Axis Bank, Kotak Bank, Google Messages, and Samsung Messages. Parsing depends on notification wording and will intentionally miss unfamiliar formats instead of guessing. The detailed physical-device checklist is in `docs/notification-detection-test-matrix.md`.
+
 ## Project map
 
 ```text
@@ -147,6 +171,9 @@ Screens coordinate presentation and navigation. Repositories own SQL, feature mo
 - Categories used by expenses can be archived but cannot be permanently deleted.
 - Restore validates the complete backup before replacing data in one transaction and creates a safety file first.
 - Notification permission may be disabled later in Android system settings; the app cannot override that choice.
+- Notification access is separate from ordinary notification permission. It is always user-controlled in Android Settings and can be revoked at any time.
+- AmountTracker does not request `READ_SMS` or `RECEIVE_SMS`; it sees a bank SMS only when a supported Messages app posts it as a notification.
+- Raw notification text stays only in a bounded native queue until the app imports it. Canonical transaction metadata and fingerprints then remain local for review and duplicate protection.
 
 ## Release configuration
 

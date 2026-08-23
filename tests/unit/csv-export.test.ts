@@ -11,6 +11,7 @@ const baseEntry: LedgerEntry = {
   categoryColor: '#EF8354',
   entryDate: '2026-08-01',
   note: 'Lunch, with team',
+  sourceTransactionId: null,
   createdAt: '2026-08-01T08:00:00.000Z',
   updatedAt: '2026-08-01T08:00:00.000Z',
 };

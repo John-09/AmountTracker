@@ -23,6 +23,7 @@ const ENTRY_SELECT = `
     category.color AS category_color,
     entry.entry_date,
     entry.note,
+    entry.source_transaction_id,
     entry.created_at,
     entry.updated_at
   FROM ledger_entries entry
