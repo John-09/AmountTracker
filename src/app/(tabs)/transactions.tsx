@@ -8,10 +8,12 @@ import { EntryRow } from '@/components/entries/entry-row';
 import {
   clearedTransactionFilters, TransactionFilterSheet, type TransactionFilterValues,
 } from '@/components/transactions/filter-sheet';
-import { TransactionTotalsBar } from '@/components/transactions/totals-bar';
+import { TransactionTotalsSummary } from '@/components/transactions/totals-summary';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { IconButton } from '@/components/ui/icon-button';
+import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
@@ -110,25 +112,24 @@ export default function TransactionsScreen() {
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.headerContent}>
-            <View style={styles.titleRow}>
-              <AppText variant="title">Transactions</AppText>
-              <Button compact variant="ghost" icon="download-outline" loading={exporting}
-                accessibilityLabel="Export filtered transactions as CSV" onPress={() => void onExport()}>CSV</Button>
-            </View>
-            <AppText color="muted">Search and filter your complete ledger.</AppText>
-            <View style={styles.actions}>
-              <View style={styles.flex}><Button compact icon="remove-circle-outline" onPress={() => router.push('/add-expense')}>Expense</Button></View>
-              <View style={styles.flex}><Button compact icon="add-circle-outline" variant="secondary" onPress={() => router.push('/add-credit')}>Credit</Button></View>
-            </View>
-            <TextField label="Search notes" accessibilityLabel="Search transaction notes" placeholder="Lunch, refund, rent…"
-              value={search} onChangeText={(value) => { setSearch(value); setLimit(PAGE_SIZE); }} />
-
-            <View style={styles.titleRow}>
-              <Button compact variant="secondary" icon="options-outline" accessibilityLabel="Open transaction filters"
+            <PageHeader title="Transactions" eyebrow="Your ledger" subtitle="Search and filter your complete ledger."
+              action={<View style={styles.headerActions}>
+                <IconButton icon="download-outline" label="Export filtered transactions as CSV" loading={exporting} onPress={() => void onExport()} />
+                <IconButton icon="add-outline" label="Add transaction" primary onPress={() => Alert.alert('Add transaction', 'What would you like to record?', [
+                  { text: 'Expense', onPress: () => router.push('/add-expense') },
+                  { text: 'Credit', onPress: () => router.push('/add-credit') },
+                  { text: 'Cancel', style: 'cancel' },
+                ])} />
+              </View>} />
+            <View style={styles.searchRow}>
+              <View style={styles.flex}>
+                <TextField label="Search notes" hideLabel variant="search" accessibilityLabel="Search transaction notes" placeholder="Search your notes"
+                  value={search} onChangeText={(value) => { setSearch(value); setLimit(PAGE_SIZE); }} />
+              </View>
+              <Button compact variant="ghost" icon="options-outline" accessibilityLabel="Open transaction filters"
                 onPress={() => { Keyboard.dismiss(); setFiltersOpen(true); }}>
-                Filters{activeCount ? ` (${activeCount})` : ''}
+                Filters{activeCount ? ` · ${activeCount}` : ''}
               </Button>
-              {activeCount || search ? <Button compact variant="ghost" onPress={clearAll}>Clear all</Button> : null}
             </View>
             <View style={styles.chips}>
               <View style={[styles.chip, { backgroundColor: colors.surfaceMuted }]}>
@@ -141,6 +142,7 @@ export default function TransactionsScreen() {
               {applied.categoryId ? <View style={[styles.chip, { backgroundColor: colors.primarySoft }]}>
                 <AppText variant="caption" color="primary">{selectedCategory?.name ?? 'Selected category'}</AppText>
               </View> : null}
+              {activeCount || search ? <Button compact variant="text" onPress={clearAll}>Clear all</Button> : null}
             </View>
 
             <View style={[styles.grouping, { backgroundColor: colors.surfaceMuted }]} accessibilityRole="tablist">
@@ -161,8 +163,7 @@ export default function TransactionsScreen() {
             </AppText>
             {grouping === 'category' && current && !result.error && report.groups.length > 1 ? (
               <Card style={styles.categorySummary}>
-                <AppText variant="heading">Category totals</AppText>
-                <AppText variant="caption" color="muted">Every category in your filtered results</AppText>
+                <AppText variant="label">Category totals</AppText>
                 {report.groups.map((group) => (
                   <View key={group.key} style={styles.categoryTotalRow}>
                     <View style={[styles.dot, { backgroundColor: group.color ?? colors.credit }]} />
@@ -183,18 +184,18 @@ export default function TransactionsScreen() {
         renderSectionHeader={({ section }) => (
           <View style={styles.sectionHeader}>
             {section.color ? <View style={[styles.dot, { backgroundColor: section.color }]} /> : null}
-            <AppText variant="heading" style={styles.flex}>{section.title}</AppText>
+            <AppText variant="label" color="muted" style={styles.flex}>{section.title}</AppText>
             <AppText variant="caption" color="muted">{section.count} {section.count === 1 ? 'entry' : 'entries'}</AppText>
           </View>
         )}
-        renderItem={({ item }) => (
-          <Card style={styles.entryCard} padded={false}>
+        renderItem={({ item, index }) => (
+          <View style={[styles.entryCard, { backgroundColor: colors.surface, borderBottomColor: colors.border }, index === 0 && styles.firstEntry]}>
             <EntryRow entry={item} showDate={grouping === 'category'}
               onPress={() => router.push({ pathname: '/edit-entry', params: { id: item.id } })} />
-          </Card>
+          </View>
         )}
         renderSectionFooter={({ section }) => (
-          <View style={[styles.subtotal, { borderColor: colors.border }]}>
+          <View style={[styles.subtotal, { borderColor: colors.border, backgroundColor: colors.surface }]}>
             <AppText variant="caption" color="muted">
               {grouping === 'date' ? 'Day total' : `${section.title} total`}
               {section.data.length < section.count ? ` · all ${section.count} matches` : ''}
@@ -211,15 +212,19 @@ export default function TransactionsScreen() {
           ? <ErrorState message={result.error.message} onRetry={() => void result.refresh()} />
           : updating ? <LoadingState label="Loading transactions…" />
             : <EmptyState title="No matching entries" message="Try clearing a filter or choosing a different date range." />}
-        ListFooterComponent={current && !result.error && report.entries.length < report.totals.count ? (
-          <View style={styles.loadMore}>
-            <Button variant="ghost" loading={result.loading} onPress={() => setLimit((value) => value + PAGE_SIZE)}>Load more transactions</Button>
-            <AppText variant="caption" color="muted">Totals already include every matching entry.</AppText>
+        ListFooterComponent={
+          <View style={styles.footer}>
+            {current && !result.error && report.entries.length < report.totals.count ? (
+              <View style={styles.loadMore}>
+                <Button variant="ghost" loading={result.loading} onPress={() => setLimit((value) => value + PAGE_SIZE)}>Load more transactions</Button>
+                <AppText variant="caption" color="muted">Totals already include every matching entry.</AppText>
+              </View>
+            ) : null}
+            <TransactionTotalsSummary totals={current ? report.totals : null} type={applied.type}
+              loading={updating} error={Boolean(result.error)} />
           </View>
-        ) : null}
+        }
       />
-      <TransactionTotalsBar totals={current ? report.totals : null} type={applied.type}
-        loading={updating} error={Boolean(result.error)} />
       {filtersOpen ? (
         <TransactionFilterSheet value={applied} categories={categories.data}
           categoriesLoading={categories.loading} categoryError={categories.error?.message}
@@ -234,22 +239,25 @@ export default function TransactionsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, paddingBottom: 0, paddingHorizontal: 0, paddingTop: 0 },
   list: { flex: 1 },
-  listContent: { padding: spacing.lg, paddingBottom: spacing.xl },
-  headerContent: { gap: spacing.md, paddingBottom: spacing.lg },
+  listContent: { padding: 20, paddingTop: 16, paddingBottom: 24 },
+  headerContent: { gap: 12, paddingBottom: 4 },
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
-  actions: { flexDirection: 'row', gap: spacing.md },
+  headerActions: { flexDirection: 'row', gap: 8 },
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   flex: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5 },
   grouping: { flexDirection: 'row', borderRadius: radius.md, padding: spacing.xs },
-  categorySummary: { gap: spacing.sm },
-  categoryTotalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
-  groupButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: radius.sm, paddingVertical: spacing.md },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.lg, paddingBottom: spacing.sm },
+  categorySummary: { gap: 8, padding: 14 },
+  categoryTotalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 2 },
+  groupButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: 9, paddingVertical: 9 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: 18, paddingBottom: 9 },
   dot: { width: 9, height: 9, borderRadius: 5 },
-  entryCard: { paddingHorizontal: spacing.md },
-  itemSeparator: { height: spacing.sm },
-  subtotal: { paddingVertical: spacing.md, marginTop: spacing.sm, marginBottom: spacing.md, borderBottomWidth: 1, gap: spacing.xs },
+  entryCard: { paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth },
+  itemSeparator: { height: 0 },
+  firstEntry: { borderTopLeftRadius: 14, borderTopRightRadius: 14 },
+  subtotal: { padding: 12, marginBottom: 8, borderBottomLeftRadius: 14, borderBottomRightRadius: 14, gap: 4 },
   subtotalAmounts: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
-  loadMore: { gap: spacing.sm, marginTop: spacing.lg, alignItems: 'center' },
+  footer: { gap: spacing.lg, marginTop: spacing.lg },
+  loadMore: { gap: spacing.sm, alignItems: 'center' },
 });

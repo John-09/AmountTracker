@@ -1,12 +1,13 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/app-text';
+import { Card } from '@/components/ui/card';
 import { spacing } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-app-theme';
 import type { EntryTotals, EntryType } from '@/types';
 import { formatCurrency } from '@/utils/currency';
 
-export function TransactionTotalsBar({ totals, type, loading, error }: {
+export function TransactionTotalsSummary({ totals, type, loading, error }: {
   totals: EntryTotals | null;
   type: EntryType | 'all';
   loading: boolean;
@@ -15,7 +16,7 @@ export function TransactionTotalsBar({ totals, type, loading, error }: {
   const { colors } = useAppTheme();
   const creditOnly = type === 'credit';
   return (
-    <View style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+    <Card style={styles.summary}>
       {error ? <AppText color="expense">Totals unavailable. Please retry.</AppText>
         : loading || !totals ? (
           <View style={styles.row}>
@@ -31,30 +32,26 @@ export function TransactionTotalsBar({ totals, type, loading, error }: {
                   Across all {totals.count} matching {totals.count === 1 ? 'entry' : 'entries'}
                 </AppText>
               </View>
-              <AppText variant="heading" color={creditOnly ? 'credit' : 'expense'}
+              <AppText variant="heading" color={creditOnly ? 'credit' : 'default'}
                 numberOfLines={1} adjustsFontSizeToFit style={styles.amount}
                 accessibilityLabel={`Filtered ${creditOnly ? 'credits' : 'expenses'} total: ${formatCurrency(creditOnly ? totals.creditsPaise : totals.expensesPaise)}`}>
                 {formatCurrency(creditOnly ? totals.creditsPaise : totals.expensesPaise)}
               </AppText>
             </View>
             {type === 'all' ? (
-              <View style={styles.details}>
-                <AppText variant="caption" color="muted">Credits {formatCurrency(totals.creditsPaise)}</AppText>
-                <AppText variant="caption" color="muted">
-                  Net {totals.netPaise > 0 ? '+' : ''}{formatCurrency(totals.netPaise)}
-                </AppText>
-              </View>
+              <AppText variant="caption" color="muted">
+                {`Credits ${formatCurrency(totals.creditsPaise)}   ·   Net ${totals.netPaise > 0 ? '+' : ''}${formatCurrency(totals.netPaise)}`}
+              </AppText>
             ) : null}
           </>
         )}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { padding: spacing.lg, gap: spacing.sm, borderTopWidth: 1, minHeight: 86 },
+  summary: { padding: 16, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   flex: { flex: 1 },
-  amount: { maxWidth: '55%' },
-  details: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
+  amount: { maxWidth: '55%', fontSize: 23, lineHeight: 28, fontWeight: '500', fontVariant: ['tabular-nums'] },
 });

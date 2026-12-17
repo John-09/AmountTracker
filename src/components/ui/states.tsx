@@ -11,7 +11,7 @@ export function LoadingState({ label = 'Loading…' }: { label?: string }) {
   const { colors } = useAppTheme();
   return (
     <View style={styles.state}>
-      <ActivityIndicator size="large" color={colors.primary} />
+      <ActivityIndicator color={colors.primary} />
       <AppText color="muted">{label}</AppText>
     </View>
   );
@@ -29,9 +29,11 @@ export function EmptyState({
   const { colors } = useAppTheme();
   return (
     <View style={styles.state}>
-      <Ionicons name={icon} size={42} color={colors.textMuted} />
+      <View style={[styles.icon, { backgroundColor: colors.surfaceMuted }]}>
+        <Ionicons name={icon} size={26} color={colors.textMuted} />
+      </View>
       <AppText variant="heading">{title}</AppText>
-      <AppText color="muted" style={styles.centered}>
+      <AppText variant="caption" color="muted" style={styles.centered}>
         {message}
       </AppText>
     </View>
@@ -55,4 +57,5 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 const styles = StyleSheet.create({
   state: { padding: spacing.xl, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   centered: { textAlign: 'center' },
+  icon: { width: 58, height: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
 });

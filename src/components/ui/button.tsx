@@ -7,7 +7,7 @@ import { useAppTheme } from '@/theme/use-app-theme';
 
 import { AppText } from './app-text';
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'text';
 
 interface ButtonProps {
   onPress: () => void;
@@ -35,8 +35,9 @@ export function Button({
   const palette = {
     primary: { background: colors.primary, foreground: isDark ? colors.background : colors.white, border: colors.primary },
     secondary: { background: colors.primarySoft, foreground: colors.primary, border: colors.primarySoft },
-    danger: { background: colors.expense, foreground: colors.white, border: colors.expense },
+    danger: { background: `${colors.expense}12`, foreground: colors.expense, border: `${colors.expense}30` },
     ghost: { background: 'transparent', foreground: colors.text, border: colors.border },
+    text: { background: 'transparent', foreground: colors.primary, border: 'transparent' },
   }[variant];
 
   return (
@@ -45,6 +46,7 @@ export function Button({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected, disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
+      hitSlop={compact ? 3 : 0}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
@@ -58,7 +60,7 @@ export function Button({
         <ActivityIndicator color={palette.foreground} />
       ) : (
         <View style={styles.content}>
-          {icon ? <Ionicons name={icon} color={palette.foreground} size={compact ? 17 : 20} /> : null}
+          {icon ? <Ionicons name={icon} color={palette.foreground} size={compact ? 16 : 18} /> : null}
           <AppText variant="label" style={{ color: palette.foreground }}>
             {children}
           </AppText>
@@ -70,12 +72,12 @@ export function Button({
 
 const styles = StyleSheet.create({
   button: {
-    borderRadius: radius.md,
+    borderRadius: radius.sm + 2,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  regular: { minHeight: 52, paddingHorizontal: spacing.lg },
+  regular: { minHeight: 48, paddingHorizontal: spacing.lg },
   compact: { minHeight: 38, paddingHorizontal: spacing.md },
   content: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   pressed: { opacity: 0.78, transform: [{ scale: 0.99 }] },

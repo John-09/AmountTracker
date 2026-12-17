@@ -21,14 +21,14 @@ export default function AddExpenseScreen() {
 
   if (categories.loading && categories.data.length === 0) {
     return (
-      <Screen>
+      <Screen includeTopInset={false}>
         <LoadingState label="Loading categories…" />
       </Screen>
     );
   }
   if (categories.error) {
     return (
-      <Screen>
+      <Screen includeTopInset={false}>
         <ErrorState message={categories.error.message} onRetry={() => void categories.refresh()} />
       </Screen>
     );

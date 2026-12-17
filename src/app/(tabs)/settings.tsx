@@ -8,6 +8,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
@@ -24,7 +25,6 @@ import {
   requestNotificationPermission,
   resetReminderSchedule,
 } from '@/services/notifications';
-import { radius, spacing } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-app-theme';
 
 function formatTime(hour: number, minute: number): string {
@@ -46,9 +46,9 @@ function SettingsAction({
 }) {
   const { colors } = useAppTheme();
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={onPress} style={({ pressed }) => [styles.actionRow, pressed && styles.pressed]}>
       <View style={[styles.actionIcon, { backgroundColor: colors.primarySoft }]}>
-        <Ionicons name={icon} size={21} color={colors.primary} />
+        <Ionicons name={icon} size={19} color={colors.primary} />
       </View>
       <View style={styles.flex}>
         <AppText variant="label">{title}</AppText>
@@ -191,144 +191,92 @@ export default function SettingsScreen() {
     }
   };
 
+  const reminderChanged = enabled !== result.data.reminderEnabled || hour !== result.data.reminderHour
+    || minute !== result.data.reminderMinute || message !== result.data.reminderMessage;
+
   return (
     <Screen scroll contentStyle={styles.screen}>
-      <View style={styles.header}>
-        <AppText variant="title">Settings</AppText>
-        <AppText color="muted">Your data stays on this device unless you export it.</AppText>
+      <PageHeader title="Settings" eyebrow="Your space" subtitle="Your data stays on this device unless you export it." />
+      <View style={[styles.privacyStrip, { backgroundColor: colors.primarySoft }]}>
+        <Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} />
+        <View style={styles.flex}><AppText variant="label" color="primary">Private by default</AppText>
+          <AppText variant="caption" color="muted">Offline. No account or subscription.</AppText></View>
       </View>
 
+      <AppText variant="eyebrow" color="muted">Preferences</AppText>
       <Card style={styles.section}>
         <View style={styles.sectionTitleRow}>
-          <View style={[styles.actionIcon, { backgroundColor: colors.primarySoft }]}>
-            <Ionicons name="notifications-outline" size={22} color={colors.primary} />
+          <View style={[styles.actionIcon, { backgroundColor: colors.surfaceMuted }]}>
+            <Ionicons name="notifications-outline" size={19} color={colors.textMuted} />
           </View>
           <View style={styles.flex}>
-            <AppText variant="heading">Daily reminder</AppText>
-            <AppText variant="caption" color="muted">
-              Only reminds you when that date has no expense.
-            </AppText>
+            <AppText variant="label">Daily reminder</AppText>
+            <AppText variant="caption" color="muted">{enabled ? `Around ${formatTime(hour, minute)} when no expense exists` : 'A gentle nudge to record your day'}</AppText>
           </View>
-          <Switch
-            accessibilityLabel="Enable daily expense reminder"
-            value={enabled}
-            onValueChange={setEnabled}
+          <Switch accessibilityLabel="Enable daily expense reminder" value={enabled} onValueChange={setEnabled}
             trackColor={{ false: colors.border, true: colors.primarySoft }}
-            thumbColor={enabled ? colors.primary : colors.textMuted}
-          />
+            thumbColor={enabled ? colors.primary : colors.textMuted} />
         </View>
-
-        <Pressable
-          disabled={!enabled}
-          onPress={openTimePicker}
-          style={[styles.timeField, { borderColor: colors.border }, !enabled && styles.disabled]}
-        >
-          <Ionicons name="time-outline" size={21} color={colors.primary} />
-          <View style={styles.flex}>
-            <AppText variant="caption" color="muted">
-              Reminder time
-            </AppText>
+        {enabled ? <View style={[styles.reminderOptions, { borderTopColor: colors.border }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Change reminder time" onPress={openTimePicker}
+            style={[styles.timeField, { backgroundColor: colors.surfaceMuted }]}>
+            <Ionicons name="time-outline" size={18} color={colors.textMuted} />
+            <AppText variant="caption" color="muted" style={styles.flex}>Reminder time</AppText>
             <AppText variant="label">{formatTime(hour, minute)}</AppText>
-          </View>
-        </Pressable>
-        {Platform.OS === 'ios' ? (
-          <DateTimePicker
-            value={new Date(2020, 0, 1, hour, minute)}
-            mode="time"
-            onChange={(_, selected) => {
-              if (selected) {
-                setHour(selected.getHours());
-                setMinute(selected.getMinutes());
-              }
-            }}
-          />
-        ) : null}
-        <TextField
-          label="Notification message"
-          value={message}
-          editable={enabled}
-          onChangeText={setMessage}
-          maxLength={100}
-          placeholder="Add expense for today."
-        />
-        <Button onPress={() => void saveReminder()} loading={savingReminder}>
-          Save reminder
-        </Button>
+            <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+          </Pressable>
+          {Platform.OS === 'ios' ? <DateTimePicker value={new Date(2020, 0, 1, hour, minute)} mode="time"
+            onChange={(_, selected) => { if (selected) { setHour(selected.getHours()); setMinute(selected.getMinutes()); } }} /> : null}
+          <TextField label="Notification message" value={message} onChangeText={setMessage} maxLength={100} placeholder="Add expense for today." />
+        </View> : null}
+        {enabled || reminderChanged ? <Button disabled={!reminderChanged} onPress={() => void saveReminder()} loading={savingReminder}>Save reminder</Button> : null}
+      </Card>
+
+      <AppText variant="eyebrow" color="muted">Organize</AppText>
+      <Card padded={false}>
+        <SettingsAction icon="pricetags-outline" title="Expense categories" description="Customize names, colors, and ordering."
+          onPress={() => router.push('/category-management')} />
       </Card>
 
       <View style={styles.sectionHeading}>
-        <AppText variant="heading">Manage</AppText>
+        <AppText variant="eyebrow" color="muted">Your data</AppText>
+        <AppText variant="caption" color="muted">Last backup: {result.data.lastBackupAt ? new Date(result.data.lastBackupAt).toLocaleDateString('en-IN') : 'Never'}</AppText>
       </View>
       <Card padded={false}>
-        <SettingsAction
-          icon="pricetags-outline"
-          title="Expense categories"
-          description="Add, rename, reorder, recolor, or archive categories."
-          onPress={() => router.push('/category-management')}
-        />
+        <SettingsAction icon="save-outline" title={working === 'save-backup' ? 'Saving backup…' : 'Save JSON backup to phone'}
+          description="Keep a copy in a folder you choose." onPress={() => void saveBackupLocally()} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <SettingsAction icon="share-outline" title={working === 'share-backup' ? 'Preparing backup…' : 'Share JSON backup'}
+          description="Send a full backup to another app or device." onPress={() => void runTask('share-backup', () => exportFullBackup(db))} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <SettingsAction icon="refresh-outline" title={working === 'restore' ? 'Restoring…' : 'Restore JSON backup'}
+          description="Replace local data from a saved backup." onPress={confirmRestore} />
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <SettingsAction icon="document-text-outline" title={working === 'csv' ? 'Preparing CSV…' : 'Export all as CSV'}
+          description="Take your ledger into a spreadsheet." onPress={() => void runTask('csv', () => exportLedgerCsv(db))} />
       </Card>
-
-      <View style={styles.sectionHeading}>
-        <AppText variant="heading">Backup and export</AppText>
-        <AppText variant="caption" color="muted">
-          Last backup: {result.data.lastBackupAt ? new Date(result.data.lastBackupAt).toLocaleString('en-IN') : 'Never'}
-        </AppText>
+      <View style={styles.footerNote}>
+        <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} />
+        <AppText variant="caption" color="muted" style={styles.flex}>Keep a backup outside your phone. Uninstalling the app can erase its local data.</AppText>
       </View>
-      <Card padded={false}>
-        <SettingsAction
-          icon="save-outline"
-          title={working === 'save-backup' ? 'Saving backup…' : 'Save JSON backup to phone'}
-          description="Choose Downloads or another local folder. No account or login required."
-          onPress={() => void saveBackupLocally()}
-        />
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <SettingsAction
-          icon="share-social-outline"
-          title={working === 'share-backup' ? 'Preparing backup…' : 'Share JSON backup'}
-          description="Optional: send a backup to another app or device."
-          onPress={() => void runTask('share-backup', () => exportFullBackup(db))}
-        />
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <SettingsAction
-          icon="cloud-download-outline"
-          title={working === 'restore' ? 'Restoring…' : 'Restore JSON backup'}
-          description="Validate and replace local data from an AmountTracker backup."
-          onPress={confirmRestore}
-        />
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <SettingsAction
-          icon="document-text-outline"
-          title={working === 'csv' ? 'Preparing CSV…' : 'Export all as CSV'}
-          description="Open your ledger in a spreadsheet application."
-          onPress={() => void runTask('csv', () => exportLedgerCsv(db))}
-        />
-      </Card>
-
-      <Card style={[styles.privacyCard, { backgroundColor: colors.primarySoft }]}>
-        <Ionicons name="phone-portrait-outline" size={24} color={colors.primary} />
-        <View style={styles.flex}>
-          <AppText variant="label">Local and private</AppText>
-          <AppText variant="caption" color="muted">
-            No account, server, or cloud subscription is used. Uninstalling the app can erase its database, so keep a recent JSON backup outside the phone.
-          </AppText>
-        </View>
-      </Card>
+      <AppText variant="caption" color="muted" style={styles.brand}>AmountTracker</AppText>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { gap: spacing.lg },
-  header: { gap: spacing.xs },
+  screen: { gap: 16 },
   flex: { flex: 1 },
-  section: { gap: spacing.lg },
-  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  sectionHeading: { gap: spacing.xs },
-  actionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
-  actionIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  pressed: { opacity: 0.62 },
-  divider: { height: StyleSheet.hairlineWidth, marginLeft: 70 },
-  timeField: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderRadius: radius.md, padding: spacing.md },
-  disabled: { opacity: 0.45 },
-  privacyCard: { flexDirection: 'row', gap: spacing.md },
+  privacyStrip: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, padding: 14 },
+  section: { gap: 14 },
+  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sectionHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 16, minHeight: 76 },
+  actionIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.55 },
+  divider: { height: StyleSheet.hairlineWidth, marginLeft: 62 },
+  reminderOptions: { gap: 14, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
+  timeField: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 10, padding: 12 },
+  footerNote: { flexDirection: 'row', gap: 8, paddingHorizontal: 4 },
+  brand: { textAlign: 'center', marginTop: 4, fontSize: 11 },
 });

@@ -9,7 +9,7 @@ interface CardProps extends ViewProps {
 }
 
 export function Card({ children, padded = true, style, ...props }: PropsWithChildren<CardProps>) {
-  const { colors, isDark } = useAppTheme();
+  const { colors } = useAppTheme();
   return (
     <View
       {...props}
@@ -18,8 +18,6 @@ export function Card({ children, padded = true, style, ...props }: PropsWithChil
         {
           backgroundColor: colors.surface,
           borderColor: colors.border,
-          shadowColor: colors.shadow,
-          shadowOpacity: isDark ? 0.2 : 0.08,
         },
         padded && styles.padded,
         style,
@@ -34,9 +32,6 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
-    shadowOffset: { width: 0, height: 6 },
-    shadowRadius: 18,
-    elevation: 2,
   },
   padded: {
     padding: spacing.lg,

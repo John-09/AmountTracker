@@ -1,11 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { IconButton } from '@/components/ui/icon-button';
+import { PageHeader } from '@/components/ui/page-header';
 import { ErrorState, LoadingState } from '@/components/ui/states';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
@@ -113,71 +115,45 @@ export default function CategoryManagementScreen() {
     ]);
   };
 
+  const manageCategory = (category: ExpenseCategory) => Alert.alert(category.name, 'Manage this category', [
+    { text: 'Edit category', onPress: () => openEditor(category) },
+    { text: category.isArchived ? 'Unarchive' : 'Archive', onPress: () => {
+      void setCategoryArchived(db, category.id, !category.isArchived).then(refreshData)
+        .catch((error) => Alert.alert('Couldn’t update category', error.message));
+    } },
+    ...(!category.isDefault ? [{ text: 'Delete category', style: 'destructive' as const, onPress: () => confirmDelete(category) }] : []),
+    { text: 'Cancel', style: 'cancel' },
+  ]);
+
   const renderCategory = (category: ExpenseCategory, index?: number) => (
     <Card key={category.id} style={styles.categoryCard}>
-      <View style={[styles.categoryIcon, { backgroundColor: `${category.color}20` }]}>
-        <Ionicons
-          name={category.icon as React.ComponentProps<typeof Ionicons>['name']}
-          size={22}
-          color={category.color}
-        />
+      <View style={[styles.categoryIcon, { backgroundColor: `${category.color}15` }]}>
+        <Ionicons name={category.icon as React.ComponentProps<typeof Ionicons>['name']} size={18} color={category.color} />
       </View>
-      <View style={styles.flex}>
-        <AppText variant="label">{category.name}</AppText>
-        <AppText variant="caption" color="muted">
-          {category.isDefault ? 'Default category' : 'Custom category'}
-          {category.isArchived ? ' · Archived' : ''}
-        </AppText>
-      </View>
-      {typeof index === 'number' ? (
-        <View style={styles.reorderButtons}>
-          <Pressable disabled={index === 0} onPress={() => void move(index, -1)}>
-            <Ionicons name="chevron-up" size={21} color={index === 0 ? colors.border : colors.textMuted} />
-          </Pressable>
-          <Pressable disabled={index === active.length - 1} onPress={() => void move(index, 1)}>
-            <Ionicons
-              name="chevron-down"
-              size={21}
-              color={index === active.length - 1 ? colors.border : colors.textMuted}
-            />
-          </Pressable>
-        </View>
-      ) : null}
-      <Pressable
-        accessibilityLabel={`Edit ${category.name}`}
-        onPress={() => openEditor(category)}
-      >
-        <Ionicons name="create-outline" size={22} color={colors.primary} />
+      <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${category.name}`} onPress={() => openEditor(category)} style={styles.flex}>
+        <AppText variant="label" numberOfLines={1}>{category.name}</AppText>
+        <AppText variant="caption" color="muted">{category.isArchived ? 'Archived' : category.isDefault ? 'Default category' : 'Custom category'}</AppText>
       </Pressable>
-      <Pressable
-        accessibilityLabel={category.isArchived ? `Restore ${category.name}` : `Archive ${category.name}`}
-        onPress={() =>
-          void setCategoryArchived(db, category.id, !category.isArchived).then(refreshData)
-        }
-      >
-        <Ionicons name={category.isArchived ? 'refresh-outline' : 'archive-outline'} size={21} color={colors.textMuted} />
-      </Pressable>
-      {!category.isDefault ? (
-        <Pressable accessibilityLabel={`Delete ${category.name}`} onPress={() => confirmDelete(category)}>
-          <Ionicons name="trash-outline" size={21} color={colors.expense} />
-        </Pressable>
-      ) : null}
+      {typeof index === 'number' ? <View style={styles.reorderButtons}>
+        {([-1, 1] as const).map((direction) => {
+          const disabled = index + direction < 0 || index + direction >= active.length;
+          return <Pressable key={direction} accessibilityRole="button" accessibilityLabel={`Move ${category.name} ${direction < 0 ? 'up' : 'down'}`}
+            disabled={disabled} hitSlop={4} style={styles.reorderButton}
+            onPress={() => void move(index, direction).catch((error) => Alert.alert('Couldn’t reorder categories', error.message))}>
+            <Ionicons name={direction < 0 ? 'chevron-up' : 'chevron-down'} size={17} color={disabled ? colors.border : colors.textMuted} />
+          </Pressable>;
+        })}
+      </View> : null}
+      <IconButton icon="ellipsis-horizontal" label={`Manage ${category.name}`} onPress={() => manageCategory(category)} />
     </Card>
   );
 
   return (
     <>
-      <Screen scroll contentStyle={styles.screen}>
-        <View style={styles.intro}>
-          <AppText color="muted">Categories keep expense reports useful. Archived categories remain on old entries.</AppText>
-          <Button
-            icon="add-outline"
-            onPress={() => openEditor(null)}
-          >
-            New category
-          </Button>
-        </View>
-        <AppText variant="heading">Active</AppText>
+      <Screen scroll includeTopInset={false} contentStyle={styles.screen}>
+        <PageHeader title="Categories" subtitle="Keep your spending organized."
+          action={<IconButton icon="add-outline" label="New category" primary onPress={() => openEditor(null)} />} />
+        <AppText variant="eyebrow" color="muted">Active · {active.length}</AppText>
         {active.map((category, index) => renderCategory(category, index))}
         {archived.length ? (
           <>
@@ -193,14 +169,12 @@ export default function CategoryManagementScreen() {
         <Screen scroll includeBottomInset contentStyle={styles.modalContent}>
           <View style={styles.modalHeader}>
             <AppText variant="title">{editing ? 'Edit category' : 'New category'}</AppText>
-            <Button compact variant="ghost" onPress={() => setModalOpen(false)}>
-              Close
-            </Button>
+            <IconButton icon="close" label="Close category editor" onPress={() => setModalOpen(false)} />
           </View>
           <TextField label="Name" value={name} onChangeText={setName} maxLength={30} placeholder="Category name" />
           <View style={styles.pickerGroup}>
             <AppText variant="label">Icon</AppText>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pickerRow}>
+            <View style={styles.pickerRow}>
               {ICONS.map((item) => (
                 <Pressable
                   key={item}
@@ -213,7 +187,7 @@ export default function CategoryManagementScreen() {
                   <Ionicons name={item} size={24} color={item === icon ? colors.primary : colors.textMuted} />
                 </Pressable>
               ))}
-            </ScrollView>
+            </View>
           </View>
           <View style={styles.pickerGroup}>
             <AppText variant="label">Color</AppText>
@@ -240,18 +214,19 @@ export default function CategoryManagementScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { gap: spacing.md },
+  screen: { gap: 10 },
   intro: { gap: spacing.lg, marginBottom: spacing.sm },
   flex: { flex: 1 },
-  categoryCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
-  categoryIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
-  reorderButtons: { gap: 2 },
+  categoryCard: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 12 },
+  categoryIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  reorderButtons: { flexDirection: 'row' },
+  reorderButton: { width: 28, height: 40, alignItems: 'center', justifyContent: 'center' },
   archivedHeading: { marginTop: spacing.lg },
   modalContent: { gap: spacing.xl },
   modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   pickerGroup: { gap: spacing.md },
-  pickerRow: { gap: spacing.sm },
-  pickerItem: { width: 50, height: 50, borderRadius: radius.md, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  pickerRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  pickerItem: { width: 44, height: 44, borderRadius: radius.md, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   colorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   colorItem: { width: 46, height: 46, borderRadius: 23, borderWidth: 3, alignItems: 'center', justifyContent: 'center' },
 });

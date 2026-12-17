@@ -9,6 +9,7 @@ import { paiseToInput, parseAmountToPaise } from '@/utils/currency';
 import { isValidLocalDate, toLocalDateString } from '@/utils/dates';
 
 import { AppText } from '../ui/app-text';
+import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { DateField } from '../ui/date-field';
 import { Screen } from '../ui/screen';
@@ -80,16 +81,18 @@ export function EntryForm({
   });
 
   return (
-    <Screen scroll keyboardAware includeBottomInset contentStyle={styles.content}>
+    <Screen scroll keyboardAware includeBottomInset includeTopInset={false} contentStyle={styles.content}>
         <View style={styles.intro}>
+          <AppText variant="eyebrow" color="primary">{initial?.amountPaise ? 'Update transaction' : 'New transaction'}</AppText>
           <AppText variant="title">{type === 'expense' ? 'Record expense' : 'Add credit'}</AppText>
-          <AppText color="muted">
+          <AppText variant="caption" color="muted">
             {type === 'expense'
               ? 'Your balance and reports update as soon as you save.'
               : 'Add money received without assigning an income category.'}
           </AppText>
         </View>
 
+        <Card style={styles.amountPanel}>
         <Controller
           control={control}
           name="amount"
@@ -97,6 +100,7 @@ export function EntryForm({
             <TextField
               autoFocus={!initial?.amountPaise}
               label="Amount"
+              variant="amount"
               placeholder="₹ 0.00"
               keyboardType="decimal-pad"
               value={value}
@@ -106,6 +110,8 @@ export function EntryForm({
             />
           )}
         />
+        <AppText variant="caption" color="muted" style={styles.currencyLabel}>Indian rupee · INR</AppText>
+        </Card>
 
         {type === 'expense' ? (
           <Controller
@@ -122,6 +128,7 @@ export function EntryForm({
           />
         ) : null}
 
+        <Card style={styles.details}>
         <Controller
           control={control}
           name="entryDate"
@@ -155,6 +162,7 @@ export function EntryForm({
             />
           )}
         />
+        </Card>
 
         {errors.root?.message ? (
           <AppText color="expense">{errors.root.message}</AppText>
@@ -176,7 +184,10 @@ export function EntryForm({
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.xl },
+  content: { gap: 20 },
   intro: { gap: spacing.sm },
-  noteInput: { minHeight: 96 },
+  amountPanel: { paddingVertical: 20 },
+  currencyLabel: { textAlign: 'center', fontSize: 11 },
+  details: { gap: 18 },
+  noteInput: { minHeight: 76 },
 });

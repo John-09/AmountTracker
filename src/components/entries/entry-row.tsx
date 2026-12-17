@@ -35,24 +35,23 @@ export function EntryRow({ entry, onPress, showDate = false }: EntryRowProps) {
         />
       </View>
       <View style={styles.details}>
-        <AppText weight="700">{isExpense ? entry.categoryName : 'Credit'}</AppText>
+              <AppText weight="500" numberOfLines={1}>{entry.note || (isExpense ? entry.categoryName : 'Credit')}</AppText>
         <AppText variant="caption" color="muted" numberOfLines={1}>
           {showDate ? `${formatEntryDate(entry.entryDate)} · ` : ''}
-          {entry.note || (isExpense ? 'Expense' : 'Money added')}
+          {isExpense ? entry.categoryName : 'Credit'}
         </AppText>
       </View>
-      <AppText variant="label" color={isExpense ? 'expense' : 'credit'}>
+      <AppText variant="label" color={isExpense ? 'default' : 'credit'} style={styles.amount}>
         {isExpense ? '−' : '+'}
         {formatCurrency(entry.amountPaise)}
       </AppText>
-      {onPress ? <Ionicons name="chevron-forward" size={17} color={colors.textMuted} /> : null}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: 68,
+    minHeight: 66,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
@@ -61,11 +60,12 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.65 },
   icon: {
-    width: 42,
-    height: 42,
-    borderRadius: radius.md,
+    width: 36,
+    height: 36,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   details: { flex: 1 },
+  amount: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
 });

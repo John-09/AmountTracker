@@ -83,7 +83,7 @@ export function TransactionFilterSheet({
               <AppText variant="label">Date range</AppText>
               <View style={styles.options}>
                 {DATE_OPTIONS.map((option) => (
-                  <Button key={option.key} compact variant={preset === option.key ? 'primary' : 'ghost'}
+                  <Button key={option.key} compact variant={preset === option.key ? 'secondary' : 'ghost'}
                     selected={preset === option.key}
                     accessibilityLabel={`Date filter: ${option.label}`}
                     onPress={() => { setPreset(option.key); setError(null); }}>
@@ -105,7 +105,7 @@ export function TransactionFilterSheet({
               <AppText variant="label">Entry type</AppText>
               <View style={styles.options}>
                 {(['all', 'expense', 'credit'] as const).map((option) => (
-                  <Button key={option} compact variant={type === option ? 'primary' : 'ghost'}
+                  <Button key={option} compact variant={type === option ? 'secondary' : 'ghost'}
                     selected={type === option}
                     accessibilityLabel={`Type filter: ${option === 'all' ? 'All types' : option === 'expense' ? 'Expenses' : 'Credits'}`}
                     onPress={() => { setType(option); if (option !== 'expense') setCategoryId(null); }}>
@@ -128,13 +128,13 @@ export function TransactionFilterSheet({
               ) : categoriesLoading && categories.length === 0 ? <AppText color="muted">Loading categories…</AppText> : null}
               {type !== 'credit' ? (
                 <View style={styles.options}>
-                  <Button compact variant={categoryId === null ? 'primary' : 'ghost'}
+                  <Button compact variant={categoryId === null ? 'secondary' : 'ghost'}
                     selected={categoryId === null}
                     accessibilityLabel="Category filter: All categories" onPress={() => setCategoryId(null)}>
                     All categories
                   </Button>
                   {categories.map((category) => (
-                    <Button key={category.id} compact variant={categoryId === category.id ? 'primary' : 'ghost'}
+                    <Button key={category.id} compact variant={categoryId === category.id ? 'secondary' : 'ghost'}
                       selected={categoryId === category.id}
                       accessibilityLabel={`Category filter: ${category.name}`}
                       onPress={() => { setCategoryId(category.id); setType('expense'); }}>
@@ -161,10 +161,10 @@ export function TransactionFilterSheet({
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: '#00000066' },
   sheet: { maxHeight: '92%', borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, overflow: 'hidden' },
-  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.xl },
+  heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: 20 },
   close: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1 },
-  content: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl, gap: spacing.xl },
+  content: { paddingHorizontal: 20, paddingBottom: 20, gap: 20 },
   group: { gap: spacing.md },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   footer: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderTopWidth: 1 },

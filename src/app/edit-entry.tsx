@@ -30,14 +30,14 @@ export default function EditEntryScreen() {
 
   if (result.loading && !result.data.entry) {
     return (
-      <Screen>
+      <Screen includeTopInset={false}>
         <LoadingState label="Loading entry…" />
       </Screen>
     );
   }
   if (result.error || !result.data.entry) {
     return (
-      <Screen>
+      <Screen includeTopInset={false}>
         <ErrorState message={result.error?.message ?? 'This entry no longer exists.'} />
       </Screen>
     );

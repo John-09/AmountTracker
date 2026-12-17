@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { TransactionFilterSheet } from '@/components/transactions/filter-sheet';
-import { TransactionTotalsBar } from '@/components/transactions/totals-bar';
+import { TransactionTotalsSummary } from '@/components/transactions/totals-summary';
 import type { ExpenseCategory } from '@/types';
 import { getDateRange } from '@/utils/dates';
 
@@ -73,17 +73,16 @@ test('Reset clears date, category, and type only after Apply', async () => {
   expect(onApply).toHaveBeenCalledWith({ range: null, type: 'all', categoryId: null });
 });
 
-test('the total bar labels expense and credit totals separately', async () => {
-  await render(<TransactionTotalsBar type="all" loading={false} error={false}
+test('the totals summary labels expense and credit totals separately', async () => {
+  await render(<TransactionTotalsSummary type="all" loading={false} error={false}
     totals={{ count: 65, expensesPaise: 59650, creditsPaise: 200000, netPaise: 140350 }} />);
   expect(screen.getByLabelText('Filtered expenses total: ₹596.5')).toBeTruthy();
   expect(screen.getByText('Across all 65 matching entries')).toBeTruthy();
-  expect(screen.getByText('Credits ₹2,000')).toBeTruthy();
-  expect(screen.getByText('Net +₹1,403.5')).toBeTruthy();
+  expect(screen.getByText(/Credits ₹2,000.*Net \+₹1,403.5/)).toBeTruthy();
 });
 
 test('stale totals are hidden while updating filters', async () => {
-  await render(<TransactionTotalsBar type="expense" loading error={false}
+  await render(<TransactionTotalsSummary type="expense" loading error={false}
     totals={{ count: 2, expensesPaise: 50000, creditsPaise: 0, netPaise: -50000 }} />);
   expect(screen.getByText('Updating filtered totals…')).toBeTruthy();
   expect(screen.queryByText('₹500')).toBeNull();

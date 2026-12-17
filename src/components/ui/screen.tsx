@@ -11,6 +11,7 @@ interface ScreenProps {
   keyboardAware?: boolean;
   contentStyle?: ViewStyle;
   includeBottomInset?: boolean;
+  includeTopInset?: boolean;
 }
 
 export function Screen({
@@ -19,13 +20,14 @@ export function Screen({
   keyboardAware = false,
   contentStyle,
   includeBottomInset = false,
+  includeTopInset = true,
 }: PropsWithChildren<ScreenProps>) {
   const { colors } = useAppTheme();
   const content = [styles.content, contentStyle];
 
   return (
     <SafeAreaView
-      edges={includeBottomInset ? ['top', 'bottom'] : ['top']}
+      edges={includeTopInset ? includeBottomInset ? ['top', 'bottom'] : ['top'] : includeBottomInset ? ['bottom'] : []}
       style={[styles.safeArea, { backgroundColor: colors.background }]}
     >
       {scroll && keyboardAware ? (
@@ -56,5 +58,5 @@ export function Screen({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1 },
-  content: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: 120 },
+  content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: spacing.lg, paddingBottom: spacing.xl },
 });

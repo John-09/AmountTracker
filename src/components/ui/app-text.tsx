@@ -3,7 +3,7 @@ import { StyleSheet, Text, type TextProps, type TextStyle } from 'react-native';
 
 import { useAppTheme } from '@/theme/use-app-theme';
 
-type TextVariant = 'display' | 'title' | 'heading' | 'body' | 'caption' | 'label';
+type TextVariant = 'display' | 'title' | 'heading' | 'body' | 'caption' | 'label' | 'eyebrow';
 
 interface AppTextProps extends TextProps {
   variant?: TextVariant;
@@ -46,10 +46,11 @@ const styles = StyleSheet.create({
 });
 
 const variantStyles = StyleSheet.create({
-  display: { fontSize: 34, lineHeight: 41, fontWeight: '800', letterSpacing: -1 },
-  title: { fontSize: 26, lineHeight: 32, fontWeight: '800', letterSpacing: -0.5 },
-  heading: { fontSize: 19, lineHeight: 25, fontWeight: '700' },
-  body: { fontSize: 16, lineHeight: 23, fontWeight: '400' },
-  caption: { fontSize: 13, lineHeight: 18, fontWeight: '500' },
-  label: { fontSize: 14, lineHeight: 18, fontWeight: '700' },
+  display: { fontSize: 38, lineHeight: 46, fontWeight: '600', letterSpacing: -1.2, fontVariant: ['tabular-nums'] },
+  title: { fontSize: 27, lineHeight: 33, fontWeight: '600', letterSpacing: -0.8 },
+  heading: { fontSize: 18, lineHeight: 24, fontWeight: '600', letterSpacing: -0.3 },
+  body: { fontSize: 15, lineHeight: 21, fontWeight: '400' },
+  caption: { fontSize: 12, lineHeight: 17, fontWeight: '400' },
+  label: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
+  eyebrow: { fontSize: 10, lineHeight: 15, fontWeight: '600', letterSpacing: 1.4, textTransform: 'uppercase' },
 });

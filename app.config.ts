@@ -15,7 +15,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.john.amounttracker',
-    versionCode: 3,
+    versionCode: 5,
     adaptiveIcon: {
       backgroundColor: '#EAF7F0',
       foregroundImage: './assets/images/amounttracker-icon.png',
@@ -45,11 +45,11 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#F4FBF7',
+        backgroundColor: '#F5F6F8',
         image: './assets/images/amounttracker-icon.png',
         imageWidth: 128,
         dark: {
-          backgroundColor: '#0E1813',
+          backgroundColor: '#10151B',
           image: './assets/images/amounttracker-icon.png',
         },
       },

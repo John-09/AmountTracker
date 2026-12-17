@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { radius, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-app-theme';
 import type { DailySpending, DateRange } from '@/types';
 import { enumerateDates, formatShortDate } from '@/utils/dates';
@@ -58,6 +58,6 @@ const styles = StyleSheet.create({
   wrapper: { gap: spacing.sm },
   chart: { minHeight: 150, alignItems: 'flex-end', gap: 7, paddingTop: spacing.md },
   barColumn: { width: 26, alignItems: 'center', justifyContent: 'flex-end', gap: spacing.sm },
-  bar: { width: 20, borderRadius: radius.sm },
-  label: { width: 48, textAlign: 'center', transform: [{ rotate: '-35deg' }] },
+  bar: { width: 16, borderTopLeftRadius: 5, borderTopRightRadius: 5, borderBottomLeftRadius: 2, borderBottomRightRadius: 2 },
+  label: { width: 40, fontSize: 9, textAlign: 'center' },
 });

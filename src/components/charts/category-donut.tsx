@@ -9,9 +9,9 @@ import { formatCompactCurrency, formatCurrency } from '@/utils/currency';
 import { AppText } from '../ui/app-text';
 import { EmptyState } from '../ui/states';
 
-const SIZE = 172;
-const RADIUS = 58;
-const STROKE = 22;
+const SIZE = 132;
+const RADIUS = 47;
+const STROKE = 13;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 export function CategoryDonut({ data }: { data: CategoryBreakdown[] }) {
@@ -76,7 +76,7 @@ export function CategoryDonut({ data }: { data: CategoryBreakdown[] }) {
             <AppText variant="caption" style={styles.legendName} numberOfLines={1}>
               {item.name}
             </AppText>
-            <AppText variant="caption" weight="700">
+            <AppText variant="caption" weight="500">
               {Math.round((item.totalPaise / total) * 100)}%
             </AppText>
           </View>
@@ -92,7 +92,7 @@ export function CategoryDonut({ data }: { data: CategoryBreakdown[] }) {
 }
 
 const styles = StyleSheet.create({
-  wrapper: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  wrapper: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   chartWrap: { width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' },
   center: { position: 'absolute', alignItems: 'center' },
   legend: { flex: 1, gap: spacing.sm },

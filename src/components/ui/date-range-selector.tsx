@@ -45,7 +45,8 @@ export function DateRangeSelector({ value, onChange }: DateRangeSelectorProps) {
           <Button
             key={preset.key}
             compact
-            variant={value.preset === preset.key ? 'primary' : 'ghost'}
+            selected={value.preset === preset.key}
+            variant={value.preset === preset.key ? 'secondary' : 'ghost'}
             onPress={() => {
               setShowCustom(false);
               onChange(getDateRange(preset.key));
@@ -56,7 +57,8 @@ export function DateRangeSelector({ value, onChange }: DateRangeSelectorProps) {
         ))}
         <Button
           compact
-          variant={value.preset === 'custom' ? 'primary' : 'ghost'}
+          selected={value.preset === 'custom'}
+          variant={value.preset === 'custom' ? 'secondary' : 'ghost'}
           onPress={() => setShowCustom((visible) => !visible)}
         >
           Custom

@@ -60,6 +60,7 @@ function AppNavigator() {
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.text,
           headerShadowVisible: false,
+          headerTitleStyle: { fontSize: 16, fontWeight: '600' },
           contentStyle: { backgroundColor: colors.background },
         }}
       >

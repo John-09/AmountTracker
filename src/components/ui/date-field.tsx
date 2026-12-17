@@ -42,7 +42,7 @@ export function DateField({
 
   return (
     <View style={styles.wrapper}>
-      <AppText variant="label">{label}</AppText>
+      <AppText variant="label" color="muted">{label}</AppText>
       {Platform.OS === 'android' ? (
         <Pressable
           accessibilityRole="button"
@@ -50,7 +50,7 @@ export function DateField({
           onPress={openAndroidPicker}
           style={[styles.field, { backgroundColor: colors.surface, borderColor: error ? colors.expense : colors.border }]}
         >
-          <Ionicons name="calendar-outline" size={20} color={colors.primary} />
+          <Ionicons name="calendar-outline" size={18} color={colors.textMuted} />
           <AppText>{formatEntryDate(value)}</AppText>
         </Pressable>
       ) : (
@@ -74,12 +74,12 @@ export function DateField({
 const styles = StyleSheet.create({
   wrapper: { gap: spacing.sm },
   field: {
-    minHeight: 52,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: radius.sm + 2,
     paddingHorizontal: spacing.lg,
   },
 });
