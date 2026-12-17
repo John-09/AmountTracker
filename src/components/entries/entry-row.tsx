@@ -5,15 +5,17 @@ import { radius, spacing } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-app-theme';
 import type { LedgerEntry } from '@/types';
 import { formatCurrency } from '@/utils/currency';
+import { formatEntryDate } from '@/utils/dates';
 
 import { AppText } from '../ui/app-text';
 
 interface EntryRowProps {
   entry: LedgerEntry;
   onPress?: () => void;
+  showDate?: boolean;
 }
 
-export function EntryRow({ entry, onPress }: EntryRowProps) {
+export function EntryRow({ entry, onPress, showDate = false }: EntryRowProps) {
   const { colors } = useAppTheme();
   const isExpense = entry.type === 'expense';
   const color = isExpense ? entry.categoryColor ?? colors.expense : colors.credit;
@@ -35,6 +37,7 @@ export function EntryRow({ entry, onPress }: EntryRowProps) {
       <View style={styles.details}>
         <AppText weight="700">{isExpense ? entry.categoryName : 'Credit'}</AppText>
         <AppText variant="caption" color="muted" numberOfLines={1}>
+          {showDate ? `${formatEntryDate(entry.entryDate)} · ` : ''}
           {entry.note || (isExpense ? 'Expense' : 'Money added')}
         </AppText>
       </View>

@@ -7,6 +7,7 @@ export default function TabLayout() {
   const { colors } = useAppTheme();
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,

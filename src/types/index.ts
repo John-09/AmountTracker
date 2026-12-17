@@ -78,6 +78,27 @@ export interface EntryFilters {
   offset?: number;
 }
 
+export type EntryGrouping = 'date' | 'category';
+
+export interface EntryTotals {
+  count: number;
+  expensesPaise: number;
+  creditsPaise: number;
+  netPaise: number;
+}
+
+export interface EntryGroupTotal extends EntryTotals {
+  key: string;
+  title: string;
+  color: string | null;
+}
+
+export interface EntryReport {
+  entries: LedgerEntry[];
+  totals: EntryTotals;
+  groups: EntryGroupTotal[];
+}
+
 export interface BalanceSummary {
   totalCreditsPaise: number;
   totalExpensesPaise: number;

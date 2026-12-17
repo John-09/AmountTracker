@@ -17,6 +17,7 @@ interface ButtonProps {
   loading?: boolean;
   compact?: boolean;
   accessibilityLabel?: string;
+  selected?: boolean;
 }
 
 export function Button({
@@ -28,10 +29,11 @@ export function Button({
   loading = false,
   compact = false,
   accessibilityLabel,
+  selected,
 }: PropsWithChildren<ButtonProps>) {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const palette = {
-    primary: { background: colors.primary, foreground: colors.white, border: colors.primary },
+    primary: { background: colors.primary, foreground: isDark ? colors.background : colors.white, border: colors.primary },
     secondary: { background: colors.primarySoft, foreground: colors.primary, border: colors.primarySoft },
     danger: { background: colors.expense, foreground: colors.white, border: colors.expense },
     ghost: { background: 'transparent', foreground: colors.text, border: colors.border },
@@ -41,6 +43,7 @@ export function Button({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ selected, disabled: disabled || loading, busy: loading }}
       disabled={disabled || loading}
       onPress={onPress}
       style={({ pressed }) => [

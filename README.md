@@ -10,6 +10,8 @@ AmountTracker is an Android-first, local-first personal expense tracker built wi
 - Today, Monday–Sunday week, current month, previous month, and custom date filters.
 - Category and daily spending charts, average daily spend, top category, and recent entries.
 - Combined transaction ledger with date, type, category, and note filters.
+- A dedicated filter menu with date presets, custom dates, all dates, and archived categories.
+- Date/category grouping, group subtotals, and a persistent total bar covering all matching entries, including unloaded pages.
 - Editable categories with color, icon, ordering, archiving, and safe deletion rules.
 - Android local reminders on days with no expense, including a test action and deep link.
 - Versioned JSON backup/restore with direct Android folder saving, optional sharing, and filtered CSV sharing.
@@ -65,11 +67,36 @@ pnpm typecheck
 pnpm test
 ```
 
+Run the test suite with Node.js 24. The transaction report tests execute against
+Node's SQLite engine to check combined filters, subtotals, and pagination totals.
+
+In Transactions, use **Filters** to choose dates, type, and category, then tap
+**Apply filters**. Closing the menu discards draft changes. **By date** groups
+entries by day; **By category** shows a complete category summary above grouped
+details and keeps credits in their own group. Each group has a subtotal. The bottom bar always totals every matching
+entry, even when only the first 50 are loaded. Expenses, credits, and net change
+are labeled separately. The CSV action exports the same filtered entries.
+
 The installed-app smoke flow is at `tests/maestro/smoke.yaml`. With Maestro installed and an Android build running:
 
 ```bash
 maestro test tests/maestro/smoke.yaml
 ```
+
+To verify Android's real left- and right-edge Back gestures, boot an emulator
+with gesture navigation enabled, install a current APK, and run:
+
+```bash
+python3 tests/android/back-navigation.py
+```
+
+Use `--serial emulator-5556` when multiple devices are connected. The check follows
+tab history in both directions, dismisses keyboards and entry forms, and verifies
+Back after reopening the app. It does not clear or modify ledger data.
+
+Keep `android.predictiveBackGestureEnabled` disabled while using the standard
+Expo Router Stack. A change to this native setting requires Expo Prebuild and
+installing a rebuilt APK; reloading JavaScript alone cannot apply it.
 
 ## Incremental learning path
 

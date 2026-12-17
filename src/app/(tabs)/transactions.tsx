@@ -1,69 +1,91 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Alert, ScrollView, SectionList, StyleSheet, View } from 'react-native';
+import { Alert, Keyboard, Pressable, SectionList, StyleSheet, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 
 import { EntryRow } from '@/components/entries/entry-row';
+import {
+  clearedTransactionFilters, TransactionFilterSheet, type TransactionFilterValues,
+} from '@/components/transactions/filter-sheet';
+import { TransactionTotalsBar } from '@/components/transactions/totals-bar';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { DateRangeSelector } from '@/components/ui/date-range-selector';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/states';
 import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
 import { useDataRevision } from '@/db/data-context';
 import { listCategories } from '@/db/repositories/categories';
-import { listEntries } from '@/db/repositories/entries';
+import { getEntryReport } from '@/db/repositories/entries';
 import { useAsyncData } from '@/hooks/use-async-data';
 import { exportLedgerCsv } from '@/services/csv-export';
-import { spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-app-theme';
-import type { EntryFilters, EntryType } from '@/types';
+import type { EntryFilters, EntryGrouping, EntryReport, LedgerEntry } from '@/types';
+import { formatCurrency } from '@/utils/currency';
 import { formatEntryDate, getDateRange } from '@/utils/dates';
 
 const PAGE_SIZE = 50;
+const EMPTY_REPORT: EntryReport & { key: string } = {
+  key: '', entries: [], groups: [],
+  totals: { count: 0, expensesPaise: 0, creditsPaise: 0, netPaise: 0 },
+};
+
+function groupKey(entry: LedgerEntry, grouping: EntryGrouping) {
+  return grouping === 'date' ? entry.entryDate : entry.type === 'credit' ? 'credits' : `category:${entry.categoryId}`;
+}
 
 export default function TransactionsScreen() {
   const db = useSQLiteContext();
   const router = useRouter();
   const { revision } = useDataRevision();
   const { colors } = useAppTheme();
-  const [range, setRange] = useState(() => getDateRange('month'));
-  const [type, setType] = useState<EntryType | 'all'>('all');
-  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [applied, setApplied] = useState<TransactionFilterValues>(() => ({
+    range: getDateRange('month'), type: 'all', categoryId: null,
+  }));
+  const [grouping, setGrouping] = useState<EntryGrouping>('date');
   const [search, setSearch] = useState('');
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
-
   const filters: EntryFilters = {
-    dateRange: range,
-    type,
-    categoryId,
-    search,
-    limit,
+    dateRange: applied.range ?? undefined, type: applied.type,
+    categoryId: applied.categoryId, search, limit,
   };
+  const reportKey = JSON.stringify([applied, search, grouping, revision]);
+  const result = useAsyncData(async () => ({
+    ...await getEntryReport(db, filters, grouping), key: reportKey,
+  }), EMPTY_REPORT, `${reportKey}:${limit}`);
+  const categories = useAsyncData(() => listCategories(db, true), [], revision);
+  // Never label an older request's rows or totals with the newly applied filters.
+  const current = result.data.key === reportKey;
+  const report = current ? result.data : EMPTY_REPORT;
+  const updating = !current;
 
-  const result = useAsyncData(
-    async () => ({ entries: await listEntries(db, filters), categories: await listCategories(db) }),
-    { entries: [], categories: [] },
-    `${range.startDate}:${range.endDate}:${type}:${categoryId ?? ''}:${search}:${limit}:${revision}`,
-  );
-
-  const entries = result.data.entries;
   const sections = useMemo(() => {
-    const groups = new Map<string, typeof entries>();
-    for (const entry of entries) {
-      const current = groups.get(entry.entryDate) ?? [];
-      current.push(entry);
-      groups.set(entry.entryDate, current);
+    const grouped = new Map<string, LedgerEntry[]>();
+    for (const entry of report.entries) {
+      const key = groupKey(entry, grouping);
+      const rows = grouped.get(key) ?? [];
+      rows.push(entry);
+      grouped.set(key, rows);
     }
-    return Array.from(groups.entries()).map(([date, entries]) => ({
-      title: formatEntryDate(date),
-      date,
-      data: entries,
+    return report.groups.filter((group) => grouped.has(group.key)).map((group) => ({
+      ...group, data: grouped.get(group.key)!,
+      title: grouping === 'date' ? formatEntryDate(group.title) : group.title,
     }));
-  }, [entries]);
+  }, [grouping, report]);
 
+  const selectedCategory = categories.data.find((category) => category.id === applied.categoryId);
+  const activeCount = Number(Boolean(applied.range)) + Number(applied.type !== 'all') + Number(Boolean(applied.categoryId));
+  const periodLabel = applied.range?.preset === 'custom'
+    ? `${formatEntryDate(applied.range.startDate)} – ${formatEntryDate(applied.range.endDate)}`
+    : applied.range?.label ?? 'All dates';
+
+  const clearAll = () => {
+    setApplied(clearedTransactionFilters()); setSearch(''); setLimit(PAGE_SIZE);
+  };
   const onExport = async () => {
     setExporting(true);
     try {
@@ -78,164 +100,156 @@ export default function TransactionsScreen() {
   return (
     <Screen contentStyle={styles.screen}>
       <SectionList
-        sections={sections}
+        style={styles.list}
+        sections={result.error ? [] : sections}
         keyExtractor={(entry) => entry.id}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         stickySectionHeadersEnabled={false}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={
           <View style={styles.headerContent}>
             <View style={styles.titleRow}>
-              <View>
-                <AppText variant="title">Transactions</AppText>
-                <AppText color="muted">Search and filter your complete ledger.</AppText>
-              </View>
-              <Button compact variant="ghost" icon="download-outline" loading={exporting} onPress={() => void onExport()}>
-                CSV
-              </Button>
+              <AppText variant="title">Transactions</AppText>
+              <Button compact variant="ghost" icon="download-outline" loading={exporting}
+                accessibilityLabel="Export filtered transactions as CSV" onPress={() => void onExport()}>CSV</Button>
             </View>
-
+            <AppText color="muted">Search and filter your complete ledger.</AppText>
             <View style={styles.actions}>
-              <View style={styles.action}>
-                <Button icon="remove-circle-outline" onPress={() => router.push('/add-expense')}>
-                  Expense
-                </Button>
+              <View style={styles.flex}><Button compact icon="remove-circle-outline" onPress={() => router.push('/add-expense')}>Expense</Button></View>
+              <View style={styles.flex}><Button compact icon="add-circle-outline" variant="secondary" onPress={() => router.push('/add-credit')}>Credit</Button></View>
+            </View>
+            <TextField label="Search notes" accessibilityLabel="Search transaction notes" placeholder="Lunch, refund, rent…"
+              value={search} onChangeText={(value) => { setSearch(value); setLimit(PAGE_SIZE); }} />
+
+            <View style={styles.titleRow}>
+              <Button compact variant="secondary" icon="options-outline" accessibilityLabel="Open transaction filters"
+                onPress={() => { Keyboard.dismiss(); setFiltersOpen(true); }}>
+                Filters{activeCount ? ` (${activeCount})` : ''}
+              </Button>
+              {activeCount || search ? <Button compact variant="ghost" onPress={clearAll}>Clear all</Button> : null}
+            </View>
+            <View style={styles.chips}>
+              <View style={[styles.chip, { backgroundColor: colors.surfaceMuted }]}>
+                <Ionicons name="calendar-outline" size={15} color={colors.textMuted} />
+                <AppText variant="caption" color="muted">{periodLabel}</AppText>
               </View>
-              <View style={styles.action}>
-                <Button icon="add-circle-outline" variant="secondary" onPress={() => router.push('/add-credit')}>
-                  Credit
-                </Button>
-              </View>
+              {applied.type !== 'all' ? <View style={[styles.chip, { backgroundColor: colors.surfaceMuted }]}>
+                <AppText variant="caption" color="muted">{applied.type === 'expense' ? 'Expenses only' : 'Credits only'}</AppText>
+              </View> : null}
+              {applied.categoryId ? <View style={[styles.chip, { backgroundColor: colors.primarySoft }]}>
+                <AppText variant="caption" color="primary">{selectedCategory?.name ?? 'Selected category'}</AppText>
+              </View> : null}
             </View>
 
-            <DateRangeSelector
-              value={range}
-              onChange={(next) => {
-                setRange(next);
-                setLimit(PAGE_SIZE);
-              }}
-            />
-
-            <TextField
-              label="Search notes"
-              placeholder="Lunch, refund, rent…"
-              value={search}
-              onChangeText={(value) => {
-                setSearch(value);
-                setLimit(PAGE_SIZE);
-              }}
-            />
-
-            <View style={styles.filterGroup}>
-              <AppText variant="label">Entry type</AppText>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills}>
-                {(['all', 'expense', 'credit'] as const).map((value) => (
-                  <Button
-                    key={value}
-                    compact
-                    variant={type === value ? 'primary' : 'ghost'}
-                    onPress={() => {
-                      setType(value);
-                      if (value === 'credit') setCategoryId(null);
-                      setLimit(PAGE_SIZE);
-                    }}
-                  >
-                    {value === 'all' ? 'All' : value === 'expense' ? 'Expenses' : 'Credits'}
-                  </Button>
+            <View style={[styles.grouping, { backgroundColor: colors.surfaceMuted }]} accessibilityRole="tablist">
+              {(['date', 'category'] as const).map((option) => (
+                <Pressable key={option} accessibilityRole="tab" accessibilityState={{ selected: grouping === option }}
+                  accessibilityLabel={option === 'date' ? 'Group by date' : 'Group by category'}
+                  onPress={() => { setGrouping(option); setLimit(PAGE_SIZE); }}
+                  style={[styles.groupButton, grouping === option && { backgroundColor: colors.surface }]}>
+                  <Ionicons name={option === 'date' ? 'calendar-outline' : 'pricetags-outline'} size={17}
+                    color={grouping === option ? colors.primary : colors.textMuted} />
+                  <AppText variant="label" color={grouping === option ? 'primary' : 'muted'}>By {option}</AppText>
+                </Pressable>
+              ))}
+            </View>
+            <AppText variant="caption" color="muted">
+              {updating ? 'Updating results…' : result.error ? 'Unable to load results'
+                : `${report.entries.length} of ${report.totals.count} matching entries`}
+            </AppText>
+            {grouping === 'category' && current && !result.error && report.groups.length > 1 ? (
+              <Card style={styles.categorySummary}>
+                <AppText variant="heading">Category totals</AppText>
+                <AppText variant="caption" color="muted">Every category in your filtered results</AppText>
+                {report.groups.map((group) => (
+                  <View key={group.key} style={styles.categoryTotalRow}>
+                    <View style={[styles.dot, { backgroundColor: group.color ?? colors.credit }]} />
+                    <View style={styles.flex}>
+                      <AppText variant="label">{group.title}</AppText>
+                      <AppText variant="caption" color="muted">{group.count} {group.count === 1 ? 'entry' : 'entries'}</AppText>
+                    </View>
+                    <AppText variant="label" color={group.key === 'credits' ? 'credit' : 'expense'}
+                      accessibilityLabel={`${group.title} filtered subtotal: ${formatCurrency(group.key === 'credits' ? group.creditsPaise : group.expensesPaise)}`}>
+                      {formatCurrency(group.key === 'credits' ? group.creditsPaise : group.expensesPaise)}
+                    </AppText>
+                  </View>
                 ))}
-              </ScrollView>
-            </View>
-
-            {type !== 'credit' ? (
-              <View style={styles.filterGroup}>
-                <AppText variant="label">Category</AppText>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pills}>
-                  <Button
-                    compact
-                    variant={categoryId === null ? 'primary' : 'ghost'}
-                    onPress={() => setCategoryId(null)}
-                  >
-                    All
-                  </Button>
-                  {result.data.categories.map((category) => (
-                    <Button
-                      key={category.id}
-                      compact
-                      variant={categoryId === category.id ? 'primary' : 'ghost'}
-                      onPress={() => {
-                        setCategoryId(category.id);
-                        setLimit(PAGE_SIZE);
-                      }}
-                    >
-                      {category.name}
-                    </Button>
-                  ))}
-                </ScrollView>
-              </View>
+              </Card>
             ) : null}
-
-            <View style={styles.resultsHeading}>
-              <AppText variant="heading">{range.label}</AppText>
-              <AppText variant="caption" color="muted">
-                {result.data.entries.length} shown
-              </AppText>
-            </View>
           </View>
         }
         renderSectionHeader={({ section }) => (
-          <View style={[styles.sectionHeader, { backgroundColor: colors.background }]}>
-            <AppText variant="label" color="muted">
-              {section.title}
-            </AppText>
+          <View style={styles.sectionHeader}>
+            {section.color ? <View style={[styles.dot, { backgroundColor: section.color }]} /> : null}
+            <AppText variant="heading" style={styles.flex}>{section.title}</AppText>
+            <AppText variant="caption" color="muted">{section.count} {section.count === 1 ? 'entry' : 'entries'}</AppText>
           </View>
         )}
         renderItem={({ item }) => (
           <Card style={styles.entryCard} padded={false}>
-            <EntryRow
-              entry={item}
-              onPress={() => router.push({ pathname: '/edit-entry', params: { id: item.id } })}
-            />
+            <EntryRow entry={item} showDate={grouping === 'category'}
+              onPress={() => router.push({ pathname: '/edit-entry', params: { id: item.id } })} />
           </Card>
         )}
-        ItemSeparatorComponent={() => <View style={styles.itemSeparator} />}
-        SectionSeparatorComponent={() => <View style={styles.sectionSeparator} />}
-        ListEmptyComponent={
-          result.loading ? (
-            <LoadingState label="Loading transactions…" />
-          ) : result.error ? (
-            <ErrorState message={result.error.message} onRetry={() => void result.refresh()} />
-          ) : (
-            <EmptyState title="No matching entries" message="Try another filter or add your first expense or credit." />
-          )
-        }
-        ListFooterComponent={
-          result.data.entries.length >= limit ? (
-            <View style={styles.loadMore}>
-              <Button variant="ghost" onPress={() => setLimit((value) => value + PAGE_SIZE)}>
-                Load more
-              </Button>
+        renderSectionFooter={({ section }) => (
+          <View style={[styles.subtotal, { borderColor: colors.border }]}>
+            <AppText variant="caption" color="muted">
+              {grouping === 'date' ? 'Day total' : `${section.title} total`}
+              {section.data.length < section.count ? ` · all ${section.count} matches` : ''}
+            </AppText>
+            <View style={styles.subtotalAmounts}>
+              {section.expensesPaise > 0 || applied.type !== 'credit' && section.creditsPaise === 0
+                ? <AppText variant="label" color="expense">Expenses {formatCurrency(section.expensesPaise)}</AppText> : null}
+              {section.creditsPaise > 0 ? <AppText variant="label" color="credit">Credits {formatCurrency(section.creditsPaise)}</AppText> : null}
             </View>
-          ) : null
-        }
+          </View>
+        )}
+        ItemSeparatorComponent={() => <View style={styles.itemSeparator} />}
+        ListEmptyComponent={result.error
+          ? <ErrorState message={result.error.message} onRetry={() => void result.refresh()} />
+          : updating ? <LoadingState label="Loading transactions…" />
+            : <EmptyState title="No matching entries" message="Try clearing a filter or choosing a different date range." />}
+        ListFooterComponent={current && !result.error && report.entries.length < report.totals.count ? (
+          <View style={styles.loadMore}>
+            <Button variant="ghost" loading={result.loading} onPress={() => setLimit((value) => value + PAGE_SIZE)}>Load more transactions</Button>
+            <AppText variant="caption" color="muted">Totals already include every matching entry.</AppText>
+          </View>
+        ) : null}
       />
+      <TransactionTotalsBar totals={current ? report.totals : null} type={applied.type}
+        loading={updating} error={Boolean(result.error)} />
+      {filtersOpen ? (
+        <TransactionFilterSheet value={applied} categories={categories.data}
+          categoriesLoading={categories.loading} categoryError={categories.error?.message}
+          onRetryCategories={() => void categories.refresh()}
+          onClose={() => setFiltersOpen(false)}
+          onApply={(next) => { setApplied(next); setLimit(PAGE_SIZE); setFiltersOpen(false); }} />
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { paddingBottom: 0 },
-  listContent: { paddingBottom: 120 },
-  headerContent: { gap: spacing.lg, paddingBottom: spacing.lg },
-  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md },
+  screen: { flex: 1, paddingBottom: 0, paddingHorizontal: 0, paddingTop: 0 },
+  list: { flex: 1 },
+  listContent: { padding: spacing.lg, paddingBottom: spacing.xl },
+  headerContent: { gap: spacing.md, paddingBottom: spacing.lg },
+  titleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
   actions: { flexDirection: 'row', gap: spacing.md },
-  action: { flex: 1 },
-  filterGroup: { gap: spacing.sm },
-  pills: { gap: spacing.sm, paddingRight: spacing.lg },
-  resultsHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  sectionHeader: { paddingTop: spacing.md, paddingBottom: spacing.sm },
+  flex: { flex: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, borderRadius: radius.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  grouping: { flexDirection: 'row', borderRadius: radius.md, padding: spacing.xs },
+  categorySummary: { gap: spacing.sm },
+  categoryTotalRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
+  groupButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderRadius: radius.sm, paddingVertical: spacing.md },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.lg, paddingBottom: spacing.sm },
+  dot: { width: 9, height: 9, borderRadius: 5 },
   entryCard: { paddingHorizontal: spacing.md },
   itemSeparator: { height: spacing.sm },
-  sectionSeparator: { height: spacing.sm },
-  loadMore: { marginTop: spacing.xl },
+  subtotal: { paddingVertical: spacing.md, marginTop: spacing.sm, marginBottom: spacing.md, borderBottomWidth: 1, gap: spacing.xs },
+  subtotalAmounts: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
+  loadMore: { gap: spacing.sm, marginTop: spacing.lg, alignItems: 'center' },
 });

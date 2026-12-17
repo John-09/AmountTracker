@@ -5,6 +5,10 @@ import type {
   BalanceSummary,
   EntryDraft,
   EntryFilters,
+  EntryGrouping,
+  EntryGroupTotal,
+  EntryReport,
+  EntryTotals,
   LedgerEntry,
   LedgerEntryRow,
 } from '@/types';
@@ -106,7 +110,7 @@ export async function getEntryById(db: SQLiteDatabase, id: string): Promise<Ledg
   return row ? mapEntry(row) : null;
 }
 
-export async function listEntries(db: SQLiteDatabase, filters: EntryFilters = {}): Promise<LedgerEntry[]> {
+function buildEntryWhere(filters: EntryFilters): { where: string; params: SQLiteBindValue[] } {
   const conditions: string[] = [];
   const params: SQLiteBindValue[] = [];
 
@@ -127,18 +131,90 @@ export async function listEntries(db: SQLiteDatabase, filters: EntryFilters = {}
     params.push(`%${filters.search.trim().toLowerCase()}%`);
   }
 
-  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+  return { where: conditions.length ? `WHERE ${conditions.join(' AND ')}` : '', params };
+}
+
+export async function listEntries(
+  db: SQLiteDatabase,
+  filters: EntryFilters = {},
+  grouping: EntryGrouping = 'date',
+): Promise<LedgerEntry[]> {
+  const { where, params } = buildEntryWhere(filters);
   const limit = filters.limit ? 'LIMIT ? OFFSET ?' : '';
   if (filters.limit) params.push(filters.limit, filters.offset ?? 0);
+
+  const order = grouping === 'category'
+    ? "entry.type = 'credit', category.name COLLATE NOCASE, category.id, entry.entry_date DESC, entry.created_at DESC, entry.id"
+    : 'entry.entry_date DESC, entry.created_at DESC, entry.id';
 
   const rows = await db.getAllAsync<LedgerEntryRow>(
     `${ENTRY_SELECT}
      ${where}
-     ORDER BY entry.entry_date DESC, entry.created_at DESC
+     ORDER BY ${order}
      ${limit}`,
     params,
   );
   return rows.map(mapEntry);
+}
+
+interface TotalsRow {
+  count: number;
+  expenses: number;
+  credits: number;
+}
+
+const TOTALS_SQL = `COUNT(*) AS count,
+  COALESCE(SUM(CASE WHEN entry.type = 'expense' THEN entry.amount_paise ELSE 0 END), 0) AS expenses,
+  COALESCE(SUM(CASE WHEN entry.type = 'credit' THEN entry.amount_paise ELSE 0 END), 0) AS credits`;
+
+function mapTotals(row: TotalsRow): EntryTotals {
+  return {
+    count: row.count,
+    expensesPaise: row.expenses,
+    creditsPaise: row.credits,
+    netPaise: row.credits - row.expenses,
+  };
+}
+
+export async function getEntryReport(
+  db: SQLiteDatabase,
+  filters: EntryFilters,
+  grouping: EntryGrouping,
+): Promise<EntryReport> {
+  const { where, params } = buildEntryWhere(filters);
+  let report: EntryReport | undefined;
+
+  // Read the page and its full-match totals from the same snapshot. Pagination
+  // affects the entries only, never the grand total or a group's subtotal.
+  await db.withExclusiveTransactionAsync(async (transaction) => {
+    const entries = await listEntries(transaction, filters, grouping);
+    const totals = await transaction.getFirstAsync<TotalsRow>(
+      `SELECT ${TOTALS_SQL} FROM ledger_entries entry ${where}`, params,
+    );
+    const key = grouping === 'date'
+      ? 'entry.entry_date'
+      : "CASE WHEN entry.type = 'credit' THEN 'credits' ELSE 'category:' || entry.category_id END";
+    const title = grouping === 'date'
+      ? 'entry.entry_date'
+      : "CASE WHEN entry.type = 'credit' THEN 'Credits' ELSE category.name END";
+    const rows = await transaction.getAllAsync<TotalsRow & {
+      group_key: string; title: string; color: string | null;
+    }>(
+      `SELECT ${key} AS group_key, ${title} AS title,
+         ${grouping === 'date' ? 'NULL' : 'category.color'} AS color, ${TOTALS_SQL}
+       FROM ledger_entries entry
+       LEFT JOIN categories category ON category.id = entry.category_id
+       ${where}
+       GROUP BY ${key}
+       ORDER BY ${grouping === 'date' ? 'group_key DESC' : "group_key = 'credits', title COLLATE NOCASE, group_key"}`,
+      params,
+    );
+    const groups: EntryGroupTotal[] = rows.map((row) => ({
+      ...mapTotals(row), key: row.group_key, title: row.title, color: row.color,
+    }));
+    report = { entries, totals: mapTotals(totals!), groups };
+  });
+  return report!;
 }
 
 export async function getBalanceSummary(db: SQLiteDatabase): Promise<BalanceSummary> {

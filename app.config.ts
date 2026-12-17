@@ -15,12 +15,15 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.john.amounttracker',
-    versionCode: 1,
+    versionCode: 3,
     adaptiveIcon: {
       backgroundColor: '#EAF7F0',
       foregroundImage: './assets/images/amounttracker-icon.png',
     },
-    predictiveBackGestureEnabled: true,
+    // The standard Router Stack handles Back through React Native's dispatcher.
+    // Predictive back bypasses it on some Android versions and can exit the app.
+    // This native setting takes effect only after rebuilding and installing the APK.
+    predictiveBackGestureEnabled: false,
   },
   web: {
     output: 'static',
