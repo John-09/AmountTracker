@@ -8,13 +8,17 @@ import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { radius, spacing } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-app-theme';
-import type { DatePreset, DateRange, EntryType, ExpenseCategory } from '@/types';
+import {
+  PAYMENT_LABELS, PAYMENT_METHODS, type DatePreset, type DateRange, type EntryType, type ExpenseCategory,
+  type PaymentMethod,
+} from '@/types';
 import { createCustomRange, getDateRange } from '@/utils/dates';
 
 export interface TransactionFilterValues {
   range: DateRange | null;
   type: EntryType | 'all';
   categoryId: string | null;
+  paymentMethod?: PaymentMethod | 'unspecified' | null;
 }
 
 export function clearedTransactionFilters(): TransactionFilterValues {
@@ -47,13 +51,15 @@ export function TransactionFilterSheet({
   const [endDate, setEndDate] = useState(value.range?.endDate ?? getDateRange('month').endDate);
   const [type, setType] = useState(value.type);
   const [categoryId, setCategoryId] = useState(value.categoryId);
+  const [paymentMethod, setPaymentMethod] = useState(value.paymentMethod);
   const [error, setError] = useState<string | null>(null);
 
   const apply = () => {
     try {
       const range = preset === 'all' ? null
         : preset === 'custom' ? createCustomRange(startDate, endDate) : getDateRange(preset);
-      onApply({ range, type, categoryId: type === 'credit' ? null : categoryId });
+      onApply({ range, type, categoryId: type === 'credit' ? null : categoryId,
+        ...(paymentMethod ? { paymentMethod } : {}) });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Choose a valid date range.');
     }
@@ -144,11 +150,24 @@ export function TransactionFilterSheet({
                 </View>
               ) : null}
             </View>
+
+            <View style={styles.group}>
+              <AppText variant="label">Payment method</AppText>
+              <View style={styles.options}>
+                {([null, ...PAYMENT_METHODS, 'unspecified'] as const).map((method) => {
+                  const label = method === 'unspecified' ? 'Unspecified' : method ? PAYMENT_LABELS[method] : 'All methods';
+                  const selected = (paymentMethod ?? null) === method;
+                  return <Button key={method ?? 'all'} compact selected={selected}
+                    variant={selected ? 'secondary' : 'ghost'} accessibilityLabel={`Payment filter: ${label}`}
+                    onPress={() => setPaymentMethod(method)}>{label}</Button>;
+                })}
+              </View>
+            </View>
           </ScrollView>
 
           <View style={[styles.footer, { borderTopColor: colors.border }]}>
             <Button compact variant="ghost" onPress={() => {
-              setPreset('all'); setType('all'); setCategoryId(null); setError(null);
+              setPreset('all'); setType('all'); setCategoryId(null); setPaymentMethod(null); setError(null);
             }}>Reset</Button>
             <View style={styles.flex}><Button icon="checkmark-outline" onPress={apply}>Apply filters</Button></View>
           </View>

@@ -5,11 +5,13 @@ import * as Sharing from 'expo-sharing';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { z } from 'zod';
 
+import { listCategoryBudgets } from '@/db/repositories/category-budgets';
 import { listCategories } from '@/db/repositories/categories';
 import { listEntries } from '@/db/repositories/entries';
-import { getSettings, setLastBackupAt } from '@/db/repositories/settings';
+import { getDashboardSections, getMonthlyBudget, getSettings, setDashboardSections, setLastBackupAt, setMonthlyBudget } from '@/db/repositories/settings';
+import { listExpenseTemplates } from '@/db/repositories/templates';
 import { cancelAllTrackedReminders, syncReminderSchedule } from '@/services/notifications';
-import type { BackupPayload } from '@/types';
+import { DASHBOARD_SECTIONS, PAYMENT_METHODS, type BackupPayload } from '@/types';
 import { isValidLocalDate } from '@/utils/dates';
 
 const timestampSchema = z.string().refine((value) => Number.isFinite(Date.parse(value)), {
@@ -33,16 +35,16 @@ const entrySchema = z
     id: z.string().min(1),
     type: z.enum(['credit', 'expense']),
     amountPaise: z.number().int().positive(),
-    categoryId: z.string().nullable(),
+    categoryId: z.string().min(1).nullable(),
     categoryName: z.string().nullable(),
     categoryIcon: z.string().nullable(),
     categoryColor: z.string().nullable(),
+    paymentMethod: z.enum(PAYMENT_METHODS).nullable().optional(),
     entryDate: z.string().refine(isValidLocalDate, 'Backup contains an invalid entry date.'),
     note: z.string().nullable(),
     createdAt: timestampSchema,
     updatedAt: timestampSchema,
   })
-  .strict()
   .refine(
     (entry) =>
       (entry.type === 'expense' && entry.categoryId !== null) ||
@@ -60,15 +62,44 @@ const settingsSchema = z.object({
   lastBackupAt: timestampSchema.nullable(),
 }).strict();
 
-const backupSchema = z
-  .object({
-    schemaVersion: z.literal(1),
-    exportedAt: timestampSchema,
-    categories: z.array(categorySchema),
-    entries: z.array(entrySchema),
-    settings: settingsSchema,
-  })
-  .strict()
+const backupFields = {
+  exportedAt: timestampSchema,
+  categories: z.array(categorySchema),
+  entries: z.array(entrySchema),
+  settings: settingsSchema,
+};
+
+const templateSchema = z.object({
+  id: z.string().min(1),
+  categoryId: z.string().min(1),
+  amountPaise: z.number().int().positive(),
+  note: z.string(),
+  paymentMethod: z.enum(PAYMENT_METHODS).nullable().optional(),
+});
+
+const planningFields = {
+  monthlyBudgetPaise: z.number().int().positive().nullable(),
+  expenseTemplates: z.array(templateSchema),
+};
+
+const budgetSchema = z.strictObject({
+  categoryId: z.string().min(1),
+  amountPaise: z.number().int().positive(),
+});
+
+const reportingFields = {
+  categoryBudgets: z.array(budgetSchema),
+  dashboardSections: z.array(z.enum(DASHBOARD_SECTIONS)),
+};
+
+// Legacy files can contain retired fields. Restore only the fields used by the live ledger.
+const backupSchema = z.discriminatedUnion('schemaVersion', [
+  z.strictObject({ ...backupFields, schemaVersion: z.literal(1) }),
+  z.strictObject({ ...backupFields, ...planningFields, schemaVersion: z.literal(2) }),
+  z.object({ ...backupFields, ...planningFields, ...reportingFields, schemaVersion: z.literal(3) }),
+  z.object({ ...backupFields, ...planningFields, ...reportingFields, schemaVersion: z.literal(4) }),
+  z.strictObject({ ...backupFields, ...planningFields, ...reportingFields, schemaVersion: z.literal(5) }),
+])
   .superRefine((backup, context) => {
     const categoryIds = new Set(backup.categories.map((category) => category.id));
     if (categoryIds.size !== backup.categories.length) {
@@ -87,23 +118,49 @@ const backupSchema = z
         context.addIssue({ code: 'custom', message: 'An expense references a missing category.' });
       }
     }
+    if (backup.schemaVersion !== 1) {
+      const templateIds = new Set<string>();
+      const details = new Set<string>();
+      for (const template of backup.expenseTemplates) {
+        const key = JSON.stringify([template.categoryId, template.amountPaise, template.note]);
+        if (templateIds.has(template.id) || details.has(key)) {
+          context.addIssue({ code: 'custom', message: 'Backup contains duplicate expense templates.' });
+        }
+        if (!categoryIds.has(template.categoryId)) {
+          context.addIssue({ code: 'custom', message: 'An expense template references a missing category.' });
+        }
+        templateIds.add(template.id);
+        details.add(key);
+      }
+    }
+    if ('categoryBudgets' in backup) {
+      const budgetIds = new Set<string>();
+      for (const budget of backup.categoryBudgets) {
+        if (!categoryIds.has(budget.categoryId) || budgetIds.has(budget.categoryId)) {
+          context.addIssue({ code: 'custom', message: 'Backup contains a missing or duplicate budget category.' });
+        }
+        budgetIds.add(budget.categoryId);
+      }
+    }
   });
 
 async function buildBackupPayload(db: SQLiteDatabase): Promise<BackupPayload> {
   const exportedAt = new Date().toISOString();
-  const [categories, entries, settings] = await Promise.all([
-    listCategories(db, true),
-    listEntries(db),
-    getSettings(db),
-  ]);
-
-  return {
-    schemaVersion: 1,
-    exportedAt,
-    categories,
-    entries,
-    settings: { ...settings, lastBackupAt: exportedAt },
-  };
+  let payload: BackupPayload | undefined;
+  await db.withExclusiveTransactionAsync(async (transaction) => {
+    payload = {
+      schemaVersion: 5,
+      exportedAt,
+      categories: await listCategories(transaction, true),
+      entries: await listEntries(transaction),
+      settings: { ...await getSettings(transaction), lastBackupAt: exportedAt },
+      monthlyBudgetPaise: await getMonthlyBudget(transaction),
+      expenseTemplates: await listExpenseTemplates(transaction),
+      categoryBudgets: await listCategoryBudgets(transaction),
+      dashboardSections: await getDashboardSections(transaction),
+    };
+  });
+  return payload!;
 }
 
 function writeBackupFile(payload: BackupPayload, filename: string): File {
@@ -131,14 +188,20 @@ export async function saveFullBackupToDevice(db: SQLiteDatabase): Promise<string
   const permission = await StorageAccessFramework.requestDirectoryPermissionsAsync(downloadsUri);
   if (!permission.granted) return null;
 
+  return saveBackupInFolder(db, permission.directoryUri);
+}
+
+export async function saveBackupInFolder(db: SQLiteDatabase, directoryUri: string, automatic = false): Promise<string> {
+  const { StorageAccessFramework } = LegacyFileSystem;
   const payload = await buildBackupPayload(db);
-  const baseName = backupBaseName(payload.exportedAt);
-  const fileUri = await StorageAccessFramework.createFileAsync(
-    permission.directoryUri,
-    baseName,
-    'application/json',
-  );
-  await StorageAccessFramework.writeAsStringAsync(fileUri, JSON.stringify(payload, null, 2));
+  const baseName = backupBaseName(payload.exportedAt) + (automatic ? '-auto' : '');
+  const fileUri = await StorageAccessFramework.createFileAsync(directoryUri, baseName, 'application/json');
+  try {
+    await StorageAccessFramework.writeAsStringAsync(fileUri, JSON.stringify(payload, null, 2));
+  } catch (error) {
+    await StorageAccessFramework.deleteAsync(fileUri, { idempotent: true }).catch(() => undefined);
+    throw error;
+  }
   await setLastBackupAt(db, payload.exportedAt);
   return `${baseName}.json`;
 }
@@ -163,9 +226,11 @@ async function createSafetyBackup(db: SQLiteDatabase): Promise<void> {
   writeBackupFile(payload, 'amounttracker-before-restore.json');
 }
 
-async function replaceFromBackup(db: SQLiteDatabase, payload: BackupPayload): Promise<void> {
+async function replaceFromBackup(db: SQLiteDatabase, payload: z.infer<typeof backupSchema>): Promise<void> {
   await db.withExclusiveTransactionAsync(async (transaction) => {
     await transaction.runAsync('DELETE FROM scheduled_reminders');
+    await transaction.runAsync('DELETE FROM expense_templates');
+    await transaction.runAsync('DELETE FROM category_budgets');
     await transaction.runAsync('DELETE FROM ledger_entries');
     await transaction.runAsync('DELETE FROM categories');
 
@@ -189,8 +254,8 @@ async function replaceFromBackup(db: SQLiteDatabase, payload: BackupPayload): Pr
     for (const entry of payload.entries) {
       await transaction.runAsync(
         `INSERT INTO ledger_entries
-          (id, type, amount_paise, category_id, entry_date, note, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          (id, type, amount_paise, category_id, entry_date, note, created_at, updated_at, payment_method)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         entry.id,
         entry.type,
         entry.amountPaise,
@@ -199,6 +264,7 @@ async function replaceFromBackup(db: SQLiteDatabase, payload: BackupPayload): Pr
         entry.note,
         entry.createdAt,
         entry.updatedAt,
+        entry.paymentMethod ?? null,
       );
     }
 
@@ -215,6 +281,22 @@ async function replaceFromBackup(db: SQLiteDatabase, payload: BackupPayload): Pr
       payload.settings.reminderMessage || 'Add expense for today.',
       payload.settings.lastBackupAt,
     );
+    await setMonthlyBudget(transaction, payload.schemaVersion !== 1 ? payload.monthlyBudgetPaise : null);
+    await setDashboardSections(transaction, 'dashboardSections' in payload ? payload.dashboardSections : DASHBOARD_SECTIONS);
+    if (payload.schemaVersion !== 1) {
+      for (const template of payload.expenseTemplates) {
+        await transaction.runAsync(
+          'INSERT INTO expense_templates (id, category_id, amount_paise, note, payment_method) VALUES (?, ?, ?, ?, ?)',
+          template.id, template.categoryId, template.amountPaise, template.note, template.paymentMethod ?? null,
+        );
+      }
+    }
+    if ('categoryBudgets' in payload) {
+      for (const budget of payload.categoryBudgets) {
+        await transaction.runAsync('INSERT INTO category_budgets (category_id, amount_paise) VALUES (?, ?)',
+          budget.categoryId, budget.amountPaise);
+      }
+    }
   });
 }
 
@@ -242,7 +324,7 @@ export async function pickAndRestoreBackup(db: SQLiteDatabase): Promise<boolean>
   await createSafetyBackup(db);
   await cancelAllTrackedReminders(db);
   try {
-    await replaceFromBackup(db, parsed.data as BackupPayload);
+    await replaceFromBackup(db, parsed.data);
   } finally {
     await syncReminderSchedule(db).catch(() => undefined);
   }

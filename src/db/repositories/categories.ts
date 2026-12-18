@@ -71,12 +71,8 @@ export async function setCategoryArchived(
   id: string,
   archived: boolean,
 ): Promise<void> {
-  await db.runAsync(
-    'UPDATE categories SET is_archived = ?, updated_at = ? WHERE id = ?',
-    archived ? 1 : 0,
-    new Date().toISOString(),
-    id,
-  );
+  await db.runAsync('UPDATE categories SET is_archived = ?, updated_at = ? WHERE id = ?',
+    archived ? 1 : 0, new Date().toISOString(), id);
 }
 
 export async function deleteCategory(db: SQLiteDatabase, id: string): Promise<void> {

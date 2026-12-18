@@ -1,5 +1,4 @@
-import 'react-native-gesture-handler';
-
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Suspense, useEffect } from 'react';
 import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
@@ -9,10 +8,12 @@ import { StatusBar } from 'expo-status-bar';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { AppText } from '@/components/ui/app-text';
+import { AppLock } from '@/components/privacy/app-lock';
 import { Screen } from '@/components/ui/screen';
-import { DataProvider } from '@/db/data-context';
+import { DataProvider, useDataRevision } from '@/db/data-context';
 import { migrateDatabase } from '@/db/migrations';
 import { DATABASE_NAME } from '@/db/schema';
+import { ensureAutomaticBackupRegistration, runAutomaticBackup } from '@/services/automatic-backup';
 import { syncReminderSchedule } from '@/services/notifications';
 import { useAppTheme } from '@/theme/use-app-theme';
 
@@ -20,11 +21,24 @@ function AppNavigator() {
   const db = useSQLiteContext();
   const router = useRouter();
   const { colors, isDark } = useAppTheme();
+  const { refreshData } = useDataRevision();
 
   useEffect(() => {
-    void syncReminderSchedule(db).catch((error) => {
-      console.warn('Unable to refresh reminder schedule.', error);
-    });
+    let synchronizing = false;
+    const synchronize = async () => {
+      if (synchronizing) return;
+      synchronizing = true;
+      try {
+        await syncReminderSchedule(db);
+      } catch (error) {
+        console.warn('Unable to refresh reminder schedule.', error);
+      } finally {
+        synchronizing = false;
+      }
+      void ensureAutomaticBackupRegistration(db).catch(() => undefined);
+      void runAutomaticBackup(db).then((filename) => { if (filename) refreshData(); }).catch(() => undefined);
+    };
+    void synchronize();
 
     const openNotificationRoute = (response: Notifications.NotificationResponse | null) => {
       const route = response?.notification.request.content.data?.route;
@@ -39,18 +53,14 @@ function AppNavigator() {
       openNotificationRoute(response);
     });
     const appStateSubscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        void syncReminderSchedule(db).catch((error) => {
-          console.warn('Unable to refresh reminder schedule.', error);
-        });
-      }
+      if (state === 'active') void synchronize();
     });
 
     return () => {
       notificationSubscription.remove();
       appStateSubscription.remove();
     };
-  }, [db, router]);
+  }, [db, router, refreshData]);
 
   return (
     <>
@@ -84,14 +94,16 @@ function DatabaseLoading() {
 
 export default function RootLayout() {
   return (
-    <KeyboardProvider>
-      <Suspense fallback={<DatabaseLoading />}>
-        <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase} useSuspense>
-          <DataProvider>
-            <AppNavigator />
-          </DataProvider>
-        </SQLiteProvider>
-      </Suspense>
-    </KeyboardProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <KeyboardProvider>
+        <Suspense fallback={<DatabaseLoading />}>
+          <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDatabase} useSuspense>
+            <DataProvider>
+              <AppLock><AppNavigator /></AppLock>
+            </DataProvider>
+          </SQLiteProvider>
+        </Suspense>
+      </KeyboardProvider>
+    </GestureHandlerRootView>
   );
 }

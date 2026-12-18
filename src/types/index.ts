@@ -1,5 +1,15 @@
 export type EntryType = 'credit' | 'expense';
 
+export const PAYMENT_METHODS = ['cash', 'upi', 'creditCard', 'debitCard', 'bankTransfer'] as const;
+export type PaymentMethod = typeof PAYMENT_METHODS[number];
+
+export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
+  cash: 'Cash', upi: 'UPI', creditCard: 'Credit card', debitCard: 'Debit card', bankTransfer: 'Bank transfer',
+};
+
+export const DASHBOARD_SECTIONS = ['category', 'daily', 'recent'] as const;
+export type DashboardSection = typeof DASHBOARD_SECTIONS[number];
+
 export type DatePreset = 'today' | 'week' | 'month' | 'previousMonth' | 'custom';
 
 export interface LedgerEntry {
@@ -10,6 +20,7 @@ export interface LedgerEntry {
   categoryName: string | null;
   categoryIcon: string | null;
   categoryColor: string | null;
+  paymentMethod?: PaymentMethod | null;
   entryDate: string;
   note: string | null;
   createdAt: string;
@@ -24,6 +35,7 @@ export interface LedgerEntryRow {
   category_name: string | null;
   category_icon: string | null;
   category_color: string | null;
+  payment_method: PaymentMethod | null;
   entry_date: string;
   note: string | null;
   created_at: string;
@@ -36,6 +48,20 @@ export interface EntryDraft {
   categoryId: string | null;
   entryDate: string;
   note?: string | null;
+  paymentMethod?: PaymentMethod | null;
+}
+
+export interface ExpenseTemplate {
+  id: string;
+  categoryId: string;
+  amountPaise: number;
+  note: string;
+  paymentMethod?: PaymentMethod | null;
+}
+
+export interface CategoryBudget {
+  categoryId: string;
+  amountPaise: number;
 }
 
 export interface ExpenseCategory {
@@ -73,6 +99,7 @@ export interface EntryFilters {
   dateRange?: Pick<DateRange, 'startDate' | 'endDate'>;
   type?: EntryType | 'all';
   categoryId?: string | null;
+  paymentMethod?: PaymentMethod | 'unspecified' | null;
   search?: string;
   limit?: number;
   offset?: number;
@@ -158,9 +185,13 @@ export interface ScheduledReminder {
 }
 
 export interface BackupPayload {
-  schemaVersion: 1;
+  schemaVersion: 5;
   exportedAt: string;
   categories: ExpenseCategory[];
   entries: LedgerEntry[];
   settings: AppSettings;
+  monthlyBudgetPaise: number | null;
+  expenseTemplates: ExpenseTemplate[];
+  categoryBudgets: CategoryBudget[];
+  dashboardSections: DashboardSection[];
 }

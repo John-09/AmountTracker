@@ -3,6 +3,7 @@ import {
   enumerateDates,
   getDateRange,
   inclusiveDayCount,
+  shiftCalendarMonth,
   toLocalDateString,
 } from '@/utils/dates';
 
@@ -39,5 +40,16 @@ describe('date range helpers', () => {
 
   test('uses the device-local calendar date', () => {
     expect(toLocalDateString(new Date(2026, 7, 1, 23, 30))).toBe('2026-08-01');
+  });
+
+  test('month navigation crosses year boundaries and respects leap days', () => {
+    const now = new Date(2024, 3, 15);
+    const march = getDateRange('previousMonth', now);
+    expect(shiftCalendarMonth(march, -1, now)).toMatchObject({
+      startDate: '2024-02-01', endDate: '2024-02-29', preset: 'custom',
+    });
+    const december = shiftCalendarMonth(getDateRange('month', new Date(2027, 0, 1)), -1, now);
+    expect(december).toMatchObject({ startDate: '2026-12-01', endDate: '2026-12-31' });
+    expect(shiftCalendarMonth(march, 1, now)).toEqual(getDateRange('month', now));
   });
 });

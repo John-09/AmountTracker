@@ -76,6 +76,22 @@ export function createCustomRange(startDate: string, endDate: string): DateRange
   return { startDate, endDate, label: 'Custom range', preset: 'custom' };
 }
 
+export function isFullCalendarMonth(range: DateRange | null): boolean {
+  if (!range) return false;
+  const month = getDateRange('month', fromLocalDateString(range.startDate));
+  return range.startDate === month.startDate && range.endDate === month.endDate;
+}
+
+export function shiftCalendarMonth(range: DateRange, offset: number, now = new Date()): DateRange {
+  const start = fromLocalDateString(range.startDate);
+  const next = getDateRange('month', new Date(start.getFullYear(), start.getMonth() + offset, 1));
+  if (next.startDate === getDateRange('month', now).startDate) return next;
+  if (next.startDate === getDateRange('previousMonth', now).startDate) {
+    return { ...next, preset: 'previousMonth' };
+  }
+  return { ...next, preset: 'custom' };
+}
+
 export function inclusiveDayCount(startDate: string, endDate: string): number {
   return Math.max(
     1,

@@ -15,6 +15,11 @@ AmountTracker is an Android-first, local-first personal expense tracker built wi
 - Editable categories with color, icon, ordering, archiving, and safe deletion rules.
 - Android local reminders on days with no expense, including a test action and deep link.
 - Versioned JSON backup/restore with direct Android folder saving, optional sharing, and filtered CSV sharing.
+- Month navigation, collapsible date and category groups, swipe actions with undo, and transaction duplication.
+- Quick expense templates and an optional monthly spending limit.
+- Monthly and yearly reports, spending comparisons, a calendar, and category limits.
+- Payment method tracking and dashboard section preferences.
+- Biometric app lock, Android automatic JSON backups, and PDF statements.
 - Light and dark themes, strict TypeScript, unit/component tests, and a Maestro smoke flow.
 
 The current balance is deliberately not stored. Every screen derives it from ledger entries so edits and deletes cannot leave a stale balance.
@@ -77,6 +82,42 @@ details and keeps credits in their own group. Each group has a subtotal. The sum
 at the end of the list scrolls with the transactions and totals every matching
 entry, even when only the first 50 are loaded. Expenses, credits, and net change
 are labeled separately. The CSV action exports the same filtered entries.
+
+Use the month arrows to move between calendar months. Tap a date or category
+heading to collapse its rows and keep the subtotal visible. Swipe left on a
+transaction to edit, duplicate, or delete it. **Undo** is available for ten
+seconds after a swipe deletion. A duplicate opens as an editable draft dated today.
+
+Open an expense and choose **Save as template** to reuse its amount, category,
+and note. Select it under **Quick templates** the next time you add an expense.
+On Overview, tap the eye to mask the balance card for the current app session.
+Set a monthly limit under **Monthly budget** to see spending and the amount left
+for the current calendar month. JSON backups include templates and the budget.
+The current app can still restore older backups.
+
+Open **Reports** to compare monthly or yearly spending, see category and
+payment totals, or tap **Calendar view** and select a day to open its entries.
+The current period is compared through the same calendar cutoff in the prior
+period. Set a category budget in the monthly report to track that category
+against a repeating monthly limit.
+
+Choose a payment method when adding or editing a transaction. The method is
+available in **Filters** and in CSV and PDF exports. Use **Customize dashboard**
+in Settings to show or hide the category chart, daily chart, or recent activity.
+JSON backups retain these preferences, budgets, payment methods, and templates.
+
+Upgrading from the version with accounts and planning keeps all recorded
+expenses and credits, including entries previously created by schedules.
+Retired records are archived locally during upgrade. Older JSON backups still
+restore the active ledger and settings.
+
+Enable **Biometric lock** in Settings after enrolling a fingerprint or face on
+your device. The app requires authentication at launch and after 30 seconds
+away. In **Automatic backups**, select an Android folder to save JSON daily when
+Android schedules the background work or when you next open the app. Backup
+files include the financial records. Choose the folder and lock settings
+individually on each phone. Reports can export CSV or a shareable PDF for the
+selected period.
 
 The installed-app smoke flow is at `tests/maestro/smoke.yaml`. With Maestro installed and an Android build running:
 
@@ -188,4 +229,4 @@ The Android application ID is `com.john.amounttracker`. Keep it unchanged to pre
 
 ## MVP boundary and future ideas
 
-This version is single-device, Android-first, local-only, INR-only, and intentionally has no authentication. Natural later additions include budgets, recurring templates, payment methods, multiple accounts and transfers, savings goals, receipt OCR, widgets, biometric locking, encrypted cloud backup/sync, bill reminders, unusual-spend insights, multiple currencies, and iOS release.
+AmountTracker is single-device, Android-first, local-only, and INR-only.

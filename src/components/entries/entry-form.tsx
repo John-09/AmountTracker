@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StyleSheet, View } from 'react-native';
 import { z } from 'zod';
 
 import { spacing } from '@/theme/tokens';
-import type { EntryDraft, EntryType, ExpenseCategory } from '@/types';
+import { PAYMENT_LABELS, PAYMENT_METHODS, type EntryDraft, type EntryType, type ExpenseCategory, type ExpenseTemplate } from '@/types';
 import { paiseToInput, parseAmountToPaise } from '@/utils/currency';
 import { isValidLocalDate, toLocalDateString } from '@/utils/dates';
 
@@ -15,12 +16,14 @@ import { DateField } from '../ui/date-field';
 import { Screen } from '../ui/screen';
 import { TextField } from '../ui/text-field';
 import { CategoryPicker } from './category-picker';
+import { TemplatePicker } from './template-picker';
 
 const entryFormSchema = z.object({
   amount: z.string().refine((value) => parseAmountToPaise(value) !== null, 'Enter a valid amount.'),
   entryDate: z.string().refine(isValidLocalDate, 'Choose a valid date.'),
   note: z.string().max(120, 'Keep the note within 120 characters.'),
   categoryId: z.string().nullable(),
+  paymentMethod: z.enum(PAYMENT_METHODS).nullable(),
 });
 
 type EntryFormValues = z.infer<typeof entryFormSchema>;
@@ -33,6 +36,9 @@ interface EntryFormProps {
   onSubmit: (draft: EntryDraft) => Promise<void>;
   onDelete?: () => void;
   deleting?: boolean;
+  actions?: ReactNode;
+  templates?: ExpenseTemplate[];
+  onRemoveTemplate?: (id: string) => Promise<void>;
 }
 
 export function EntryForm({
@@ -43,11 +49,17 @@ export function EntryForm({
   onSubmit,
   onDelete,
   deleting = false,
+  actions,
+  templates = [],
+  onRemoveTemplate,
 }: EntryFormProps) {
+  const [showPaymentMethods, setShowPaymentMethods] = useState(false);
   const {
     control,
     handleSubmit,
     setError,
+    setValue,
+    clearErrors,
     formState: { errors, isSubmitting },
   } = useForm<EntryFormValues>({
     resolver: zodResolver(entryFormSchema),
@@ -55,7 +67,9 @@ export function EntryForm({
       amount: initial?.amountPaise ? paiseToInput(initial.amountPaise) : '',
       entryDate: initial?.entryDate ?? toLocalDateString(),
       note: initial?.note ?? '',
-      categoryId: initial?.categoryId ?? (type === 'expense' ? categories[0]?.id ?? null : null),
+      paymentMethod: initial?.paymentMethod ?? null,
+      categoryId: initial?.categoryId !== undefined
+        ? initial.categoryId : type === 'expense' ? categories[0]?.id ?? null : null,
     },
   });
 
@@ -72,6 +86,7 @@ export function EntryForm({
         categoryId: type === 'expense' ? values.categoryId : null,
         entryDate: values.entryDate,
         note: values.note.trim() || null,
+        paymentMethod: values.paymentMethod,
       });
     } catch (caught) {
       setError('root', {
@@ -83,7 +98,7 @@ export function EntryForm({
   return (
     <Screen scroll keyboardAware includeBottomInset includeTopInset={false} contentStyle={styles.content}>
         <View style={styles.intro}>
-          <AppText variant="eyebrow" color="primary">{initial?.amountPaise ? 'Update transaction' : 'New transaction'}</AppText>
+          <AppText variant="eyebrow" color="primary">{onDelete ? 'Update transaction' : 'New transaction'}</AppText>
           <AppText variant="title">{type === 'expense' ? 'Record expense' : 'Add credit'}</AppText>
           <AppText variant="caption" color="muted">
             {type === 'expense'
@@ -91,6 +106,17 @@ export function EntryForm({
               : 'Add money received without assigning an income category.'}
           </AppText>
         </View>
+
+        {templates.length && onRemoveTemplate ? (
+          <TemplatePicker templates={templates} categories={categories} onRemove={onRemoveTemplate}
+            onSelect={(template) => {
+              setValue('amount', paiseToInput(template.amountPaise), { shouldDirty: true });
+              setValue('categoryId', template.categoryId, { shouldDirty: true });
+              setValue('note', template.note, { shouldDirty: true });
+              setValue('paymentMethod', template.paymentMethod ?? null, { shouldDirty: true });
+              clearErrors(['amount', 'categoryId', 'note']);
+            }} />
+        ) : null}
 
         <Card style={styles.amountPanel}>
         <Controller
@@ -143,6 +169,25 @@ export function EntryForm({
           )}
         />
 
+        <Controller control={control} name="paymentMethod" render={({ field: { value, onChange } }) => (
+          <View style={styles.payment}>
+            <AppText variant="label" color="muted">Payment method</AppText>
+            <Button compact variant="ghost" icon={showPaymentMethods ? 'chevron-up' : 'chevron-down'}
+              accessibilityLabel="Choose payment method" onPress={() => setShowPaymentMethods((open) => !open)}>
+              {value ? PAYMENT_LABELS[value] : 'Unspecified'}
+            </Button>
+            {showPaymentMethods ? <View style={styles.paymentOptions}>
+              {[null, ...PAYMENT_METHODS].map((method) => (
+                <Button key={method ?? 'unspecified'} compact selected={value === method}
+                  variant={value === method ? 'secondary' : 'ghost'}
+                  onPress={() => { onChange(method); setShowPaymentMethods(false); }}>
+                  {method ? PAYMENT_LABELS[method] : 'Unspecified'}
+                </Button>
+              ))}
+            </View> : null}
+          </View>
+        )} />
+
         <Controller
           control={control}
           name="note"
@@ -174,6 +219,7 @@ export function EntryForm({
         >
           {submitLabel}
         </Button>
+        {actions}
         {onDelete ? (
           <Button variant="danger" icon="trash-outline" onPress={onDelete} loading={deleting}>
             Delete entry
@@ -189,5 +235,7 @@ const styles = StyleSheet.create({
   amountPanel: { paddingVertical: 20 },
   currencyLabel: { textAlign: 'center', fontSize: 11 },
   details: { gap: 18 },
+  payment: { alignItems: 'flex-start', gap: 8 },
+  paymentOptions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   noteInput: { minHeight: 76 },
 });

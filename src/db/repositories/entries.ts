@@ -25,6 +25,7 @@ const ENTRY_SELECT = `
     category.name AS category_name,
     category.icon AS category_icon,
     category.color AS category_color,
+    entry.payment_method,
     entry.entry_date,
     entry.note,
     entry.created_at,
@@ -33,7 +34,7 @@ const ENTRY_SELECT = `
   LEFT JOIN categories category ON category.id = entry.category_id
 `;
 
-function validateDraft(draft: EntryDraft): void {
+export function validateEntryDraft(draft: EntryDraft): void {
   if (!Number.isSafeInteger(draft.amountPaise) || draft.amountPaise <= 0) {
     throw new Error('Enter an amount greater than zero.');
   }
@@ -49,15 +50,15 @@ function validateDraft(draft: EntryDraft): void {
 }
 
 export async function createEntry(db: SQLiteDatabase, draft: EntryDraft): Promise<LedgerEntry> {
-  validateDraft(draft);
+  validateEntryDraft(draft);
   const id = randomUUID();
   const timestamp = new Date().toISOString();
   const note = draft.note?.trim() || null;
 
   await db.runAsync(
     `INSERT INTO ledger_entries
-      (id, type, amount_paise, category_id, entry_date, note, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, type, amount_paise, category_id, entry_date, note, created_at, updated_at, payment_method)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     draft.type,
     draft.amountPaise,
@@ -66,6 +67,7 @@ export async function createEntry(db: SQLiteDatabase, draft: EntryDraft): Promis
     note,
     timestamp,
     timestamp,
+    draft.paymentMethod ?? null,
   );
 
   const entry = await getEntryById(db, id);
@@ -78,10 +80,10 @@ export async function updateEntry(
   id: string,
   draft: EntryDraft,
 ): Promise<LedgerEntry> {
-  validateDraft(draft);
+  validateEntryDraft(draft);
   const result = await db.runAsync(
     `UPDATE ledger_entries
-     SET type = ?, amount_paise = ?, category_id = ?, entry_date = ?, note = ?, updated_at = ?
+     SET type = ?, amount_paise = ?, category_id = ?, entry_date = ?, note = ?, updated_at = ?, payment_method = ?
      WHERE id = ?`,
     draft.type,
     draft.amountPaise,
@@ -89,6 +91,7 @@ export async function updateEntry(
     draft.entryDate,
     draft.note?.trim() || null,
     new Date().toISOString(),
+    draft.paymentMethod ?? null,
     id,
   );
 
@@ -101,8 +104,18 @@ export async function updateEntry(
 export async function deleteEntry(db: SQLiteDatabase, id: string): Promise<LedgerEntry | null> {
   const entry = await getEntryById(db, id);
   if (!entry) return null;
-  await db.runAsync('DELETE FROM ledger_entries WHERE id = ?', id);
-  return entry;
+  const result = await db.runAsync('DELETE FROM ledger_entries WHERE id = ?', id);
+  return result.changes ? entry : null;
+}
+
+export async function restoreDeletedEntry(db: SQLiteDatabase, entry: LedgerEntry): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO ledger_entries
+       (id, type, amount_paise, category_id, entry_date, note, created_at, updated_at, payment_method)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    entry.id, entry.type, entry.amountPaise, entry.categoryId, entry.entryDate,
+    entry.note, entry.createdAt, entry.updatedAt, entry.paymentMethod ?? null,
+  );
 }
 
 export async function getEntryById(db: SQLiteDatabase, id: string): Promise<LedgerEntry | null> {
@@ -125,6 +138,12 @@ function buildEntryWhere(filters: EntryFilters): { where: string; params: SQLite
   if (filters.categoryId) {
     conditions.push('entry.category_id = ?');
     params.push(filters.categoryId);
+  }
+  if (filters.paymentMethod === 'unspecified') {
+    conditions.push('entry.payment_method IS NULL');
+  } else if (filters.paymentMethod) {
+    conditions.push('entry.payment_method = ?');
+    params.push(filters.paymentMethod);
   }
   if (filters.search?.trim()) {
     conditions.push("LOWER(COALESCE(entry.note, '')) LIKE ?");

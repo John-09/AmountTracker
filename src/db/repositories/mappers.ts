@@ -9,6 +9,7 @@ export function mapEntry(row: LedgerEntryRow): LedgerEntry {
     categoryName: row.category_name,
     categoryIcon: row.category_icon,
     categoryColor: row.category_color,
+    paymentMethod: row.payment_method,
     entryDate: row.entry_date,
     note: row.note,
     createdAt: row.created_at,

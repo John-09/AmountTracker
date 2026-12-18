@@ -26,4 +26,10 @@ describe('CSV export', () => {
     const csv = entriesToCsv([{ ...baseEntry, note: 'Cafe "A"\nReceipt' }]);
     expect(csv).toContain('"Cafe ""A""\nReceipt"');
   });
+
+  test('keeps the payment method in the export', () => {
+    const csv = entriesToCsv([{ ...baseEntry, paymentMethod: 'upi' }]);
+    expect(csv.split('\n')[0]).toMatch(/,Payment method$/);
+    expect(csv.split('\n')[1]).toMatch(/,250\.50,UPI$/);
+  });
 });

@@ -26,6 +26,8 @@ export default function TabLayout() {
         tabBarIcon: ({ color, focused }) => icon(focused ? 'grid' : 'grid-outline', focused, color) }} />
       <Tabs.Screen name="transactions" options={{ title: 'Transactions',
         tabBarIcon: ({ color, focused }) => icon(focused ? 'receipt' : 'receipt-outline', focused, color) }} />
+      <Tabs.Screen name="reports" options={{ title: 'Reports',
+        tabBarIcon: ({ color, focused }) => icon(focused ? 'bar-chart' : 'bar-chart-outline', focused, color) }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings',
         tabBarIcon: ({ color, focused }) => icon(focused ? 'settings' : 'settings-outline', focused, color) }} />
     </Tabs>

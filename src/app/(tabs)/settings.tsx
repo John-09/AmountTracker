@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { Alert, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 
+import { DashboardPreferences } from '@/components/dashboard/dashboard-preferences';
+import { AppLockPreference, AutomaticBackupPreference } from '@/components/privacy/privacy-preferences';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -232,6 +234,9 @@ export default function SettingsScreen() {
         {enabled || reminderChanged ? <Button disabled={!reminderChanged} onPress={() => void saveReminder()} loading={savingReminder}>Save reminder</Button> : null}
       </Card>
 
+      <DashboardPreferences />
+      <AppLockPreference />
+
       <AppText variant="eyebrow" color="muted">Organize</AppText>
       <Card padded={false}>
         <SettingsAction icon="pricetags-outline" title="Expense categories" description="Customize names, colors, and ordering."
@@ -255,6 +260,7 @@ export default function SettingsScreen() {
         <SettingsAction icon="document-text-outline" title={working === 'csv' ? 'Preparing CSV…' : 'Export all as CSV'}
           description="Take your ledger into a spreadsheet." onPress={() => void runTask('csv', () => exportLedgerCsv(db))} />
       </Card>
+      <AutomaticBackupPreference />
       <View style={styles.footerNote}>
         <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} />
         <AppText variant="caption" color="muted" style={styles.flex}>Keep a backup outside your phone. Uninstalling the app can erase its local data.</AppText>

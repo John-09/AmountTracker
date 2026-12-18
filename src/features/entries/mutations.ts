@@ -4,6 +4,7 @@ import {
   createEntry,
   deleteEntry,
   getEntryById,
+  restoreDeletedEntry,
   updateEntry,
 } from '@/db/repositories/entries';
 import { reconcileReminderForDate } from '@/services/notifications';
@@ -48,4 +49,9 @@ export async function deleteLedgerEntry(
   const deleted = await deleteEntry(db, id);
   if (deleted?.type === 'expense') await safelyReconcile(db, [deleted.entryDate]);
   return deleted;
+}
+
+export async function undoLedgerEntryDeletion(db: SQLiteDatabase, entry: LedgerEntry): Promise<void> {
+  await restoreDeletedEntry(db, entry);
+  if (entry.type === 'expense') await safelyReconcile(db, [entry.entryDate]);
 }

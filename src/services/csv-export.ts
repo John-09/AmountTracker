@@ -3,7 +3,7 @@ import * as Sharing from 'expo-sharing';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { listEntries } from '@/db/repositories/entries';
-import type { EntryFilters, LedgerEntry } from '@/types';
+import { PAYMENT_LABELS, type EntryFilters, type LedgerEntry } from '@/types';
 
 function escapeCsv(value: string | number | null): string {
   if (value === null) return '';
@@ -13,13 +13,14 @@ function escapeCsv(value: string | number | null): string {
 }
 
 export function entriesToCsv(entries: LedgerEntry[]): string {
-  const header = ['Date', 'Type', 'Category', 'Note', 'Amount (INR)'];
+  const header = ['Date', 'Type', 'Category', 'Note', 'Amount (INR)', 'Payment method'];
   const rows = entries.map((entry) => [
     entry.entryDate,
     entry.type,
     entry.categoryName,
     entry.note,
     (entry.amountPaise / 100).toFixed(2),
+    entry.paymentMethod ? PAYMENT_LABELS[entry.paymentMethod] : null,
   ]);
   return [header, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\n');
 }

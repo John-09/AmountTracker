@@ -15,7 +15,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.john.amounttracker',
-    versionCode: 5,
+    versionCode: 9,
     adaptiveIcon: {
       backgroundColor: '#EAF7F0',
       foregroundImage: './assets/images/amounttracker-icon.png',
@@ -30,6 +30,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     favicon: './assets/images/amounttracker-icon.png',
   },
   plugins: [
+    'expo-background-task',
+    ['expo-local-authentication', { faceIDPermission: 'Allow AmountTracker to unlock using Face ID.' }],
     'expo-router',
     'expo-sqlite',
     'expo-document-picker',

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { radius, spacing } from '@/theme/tokens';
 import { useAppTheme } from '@/theme/use-app-theme';
-import type { LedgerEntry } from '@/types';
+import { PAYMENT_LABELS, type LedgerEntry } from '@/types';
 import { formatCurrency } from '@/utils/currency';
 import { formatEntryDate } from '@/utils/dates';
 
@@ -12,10 +12,11 @@ import { AppText } from '../ui/app-text';
 interface EntryRowProps {
   entry: LedgerEntry;
   onPress?: () => void;
+  onLongPress?: () => void;
   showDate?: boolean;
 }
 
-export function EntryRow({ entry, onPress, showDate = false }: EntryRowProps) {
+export function EntryRow({ entry, onPress, onLongPress, showDate = false }: EntryRowProps) {
   const { colors } = useAppTheme();
   const isExpense = entry.type === 'expense';
   const color = isExpense ? entry.categoryColor ?? colors.expense : colors.credit;
@@ -25,6 +26,11 @@ export function EntryRow({ entry, onPress, showDate = false }: EntryRowProps) {
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
       onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityActions={onLongPress ? [{ name: 'longpress', label: 'Transaction actions' }] : undefined}
+      onAccessibilityAction={onLongPress ? (event) => {
+        if (event.nativeEvent.actionName === 'longpress') onLongPress();
+      } : undefined}
       style={({ pressed }) => [styles.row, pressed && onPress ? styles.pressed : null]}
     >
       <View style={[styles.icon, { backgroundColor: `${color}20` }]}>
@@ -38,7 +44,7 @@ export function EntryRow({ entry, onPress, showDate = false }: EntryRowProps) {
               <AppText weight="500" numberOfLines={1}>{entry.note || (isExpense ? entry.categoryName : 'Credit')}</AppText>
         <AppText variant="caption" color="muted" numberOfLines={1}>
           {showDate ? `${formatEntryDate(entry.entryDate)} · ` : ''}
-          {isExpense ? entry.categoryName : 'Credit'}
+          {isExpense ? entry.categoryName : 'Credit'}{entry.paymentMethod ? ' · ' + PAYMENT_LABELS[entry.paymentMethod] : ''}
         </AppText>
       </View>
       <AppText variant="label" color={isExpense ? 'default' : 'credit'} style={styles.amount}>
